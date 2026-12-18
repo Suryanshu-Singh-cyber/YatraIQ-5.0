@@ -1,0 +1,84 @@
+{
+  "executed_at": "2026-12-18T19:44:45.722165+00:00",
+  "scenarios_count": 8,
+  "label": "EXECUTED_DETERMINISTIC_BENCHMARK (Point-ETA average baseline vs YatraIQ 5.0)",
+  "baseline_point_eta": {
+    "invalid_recommendation_rate_pct": 50.0,
+    "invalid_recommendations": 4
+  },
+  "yatraiq_5": {
+    "invalid_recommendation_rate_pct": 0.0,
+    "invalid_recommendations": 0,
+    "feasible_coverage_pct": 100.0,
+    "option_preservation_pct": 100.0,
+    "duplicate_alert_count": 0,
+    "evidence_traceability_pct": 100.0,
+    "avg_decision_latency_ms": 17.0
+  },
+  "details": [
+    {
+      "scenario": "tight_conflict_fog",
+      "naive_continue": true,
+      "yatra_action": "CONSIDER_SWITCHING",
+      "yatra_status": "INFEASIBLE",
+      "feasible_alternatives": 3,
+      "signal_dups_filtered": 1
+    },
+    {
+      "scenario": "heavy_fog_45m",
+      "naive_continue": false,
+      "yatra_action": "CONSIDER_SWITCHING",
+      "yatra_status": "INFEASIBLE",
+      "feasible_alternatives": 3,
+      "signal_dups_filtered": 1
+    },
+    {
+      "scenario": "on_time_margin",
+      "naive_continue": true,
+      "yatra_action": "CONTINUE_ORIGINAL_JOURNEY",
+      "yatra_status": "FEASIBLE_UNDER_STATED_BOUNDS",
+      "feasible_alternatives": 4,
+      "signal_dups_filtered": 1
+    },
+    {
+      "scenario": "platform_change_tight",
+      "naive_continue": true,
+      "yatra_action": "VERIFY_CONNECTING_SERVICE",
+      "yatra_status": "UNCERTAIN",
+      "feasible_alternatives": 4,
+      "signal_dups_filtered": 1
+    },
+    {
+      "scenario": "luggage_slowdown",
+      "naive_continue": true,
+      "yatra_action": "CONSIDER_SWITCHING",
+      "yatra_status": "INFEASIBLE",
+      "feasible_alternatives": 3,
+      "signal_dups_filtered": 1
+    },
+    {
+      "scenario": "conflict_wide_spread",
+      "naive_continue": true,
+      "yatra_action": "WAIT_AND_RECHECK",
+      "yatra_status": "UNCERTAIN",
+      "feasible_alternatives": 3,
+      "signal_dups_filtered": 1
+    },
+    {
+      "scenario": "borderline_safe_plus_12",
+      "naive_continue": true,
+      "yatra_action": "CONTINUE_ORIGINAL_JOURNEY",
+      "yatra_status": "FEASIBLE_UNDER_STATED_BOUNDS",
+      "feasible_alternatives": 4,
+      "signal_dups_filtered": 1
+    },
+    {
+      "scenario": "severe_delay_60m",
+      "naive_continue": false,
+      "yatra_action": "CONSIDER_SWITCHING",
+      "yatra_status": "INFEASIBLE",
+      "feasible_alternatives": 1,
+      "signal_dups_filtered": 1
+    }
+  ]
+}

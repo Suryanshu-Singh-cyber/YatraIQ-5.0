@@ -1,0 +1,33 @@
+# Dependencies
+node_modules/
+apps/web/node_modules/
+apps/web/.next/
+apps/web/out/
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+
+# Local state & secrets
+.env
+.env.local
+.env.*.local
+*.db
+*.sqlite
+*.sqlite3
+*.pem
+*.key
+aws-credentials*
+
+# Build & packaging
+.aws-sam/
+dist/
+build/
+*.log
+YatraIQ_5.0.zip
+
+# OS
+.DS_Store
+Thumbs.db

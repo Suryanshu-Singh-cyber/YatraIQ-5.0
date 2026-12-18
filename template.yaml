@@ -1,0 +1,120 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Transform: AWS::Serverless-2016-10-31
+Description: >
+  YatraIQ 5.0 — Global Agentic Travel Intelligence, Tourism and Journey Recovery Platform.
+  Deploys shared canonical decision engine Lambda handlers, DynamoDB state table,
+  SNS material alert topic, EventBridge periodic monitoring schedule, and CloudWatch Logs.
+  IMPORTANT: Do NOT deploy without authorized AWS credentials and cost approval.
+
+Parameters:
+  Stage:
+    Type: String
+    Default: dev
+  AlertEmail:
+    Type: String
+    Default: ""
+    Description: Optional email for SNS material alert subscription confirmation.
+  OpenMeteoBaseUrl:
+    Type: String
+    Default: https://api.open-meteo.com/v1/forecast
+
+Globals:
+  Function:
+    Timeout: 30
+    MemorySize: 512
+    Runtime: python3.12
+    Environment:
+      Variables:
+        AWS_MODE: "true"
+        DYNAMODB_TABLE_NAME: !Ref YatraIQStateTable
+        SNS_ALERT_TOPIC_ARN: !Ref YatraIQAlertsTopic
+        OPEN_METEO_BASE_URL: !Ref OpenMeteoBaseUrl
+        ENABLE_OLLAMA: "false"
+        ENABLE_BEDROCK: "false"
+
+Resources:
+  YatraIQStateTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      TableName: !Sub yatraiq-state-${Stage}
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - AttributeName: pk
+          AttributeType: S
+        - AttributeName: sk
+          AttributeType: S
+      KeySchema:
+        - AttributeName: pk
+          KeyType: HASH
+        - AttributeName: sk
+          KeyType: RANGE
+      SSESpecification:
+        SSEEnabled: true
+
+  YatraIQAlertsTopic:
+    Type: AWS::SNS::Topic
+    Properties:
+      TopicName: !Sub yatraiq-material-alerts-${Stage}
+
+  YatraIQMonitorFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: !Sub yatraiq-monitor-${Stage}
+      CodeUri: .
+      Handler: backend.handlers.aws_lambda.monitor_handler
+      Description: Scheduled journey monitor reusing canonical YatraIQ decision engine.
+      Policies:
+        - DynamoDBCrudPolicy:
+            TableName: !Ref YatraIQStateTable
+        - SNSPublishMessagePolicy:
+            TopicName: !GetAtt YatraIQAlertsTopic.TopicName
+      Events:
+        PeriodicMonitor:
+          Type: ScheduleV2
+          Properties:
+            ScheduleExpression: rate(15 minutes)
+            Description: Periodic weather & journey reassessment (respects provider quotas).
+            Input: '{"source":"eventbridge-scheduler"}'
+
+  YatraIQObservationFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: !Sub yatraiq-observation-${Stage}
+      CodeUri: .
+      Handler: backend.handlers.aws_lambda.observation_handler
+      Description: Processes observation events and persists decision revisions.
+      Policies:
+        - DynamoDBCrudPolicy:
+            TableName: !Ref YatraIQStateTable
+        - SNSPublishMessagePolicy:
+            TopicName: !GetAtt YatraIQAlertsTopic.TopicName
+      Events:
+        ObservationApi:
+          Type: Api
+          Properties:
+            Path: /observations
+            Method: post
+
+  YatraIQHealthFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: !Sub yatraiq-health-${Stage}
+      CodeUri: .
+      Handler: backend.handlers.aws_lambda.health_handler
+      Events:
+        HealthApi:
+          Type: Api
+          Properties:
+            Path: /health
+            Method: get
+
+Outputs:
+  ApiUrl:
+    Description: API Gateway endpoint URL
+    Value: !Sub "https://${ServerlessRestApi}.execute-api.${AWS::Region}.amazonaws.com/Prod/"
+  DynamoDBTableName:
+    Description: DynamoDB table storing journey state, observations, and decision revisions
+    Value: !Ref YatraIQStateTable
+  SNSTopicArn:
+    Description: SNS topic for material recovery alerts
+    Value: !Ref YatraIQAlertsTopic

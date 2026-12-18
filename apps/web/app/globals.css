@@ -1,0 +1,78 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --bg: #f4f8fc;
+  --surface: #ffffff;
+  --surface-alt: #e9f1f8;
+  --text: #0b1220;
+  --text-muted: #4b5c72;
+  --border: #d2dee9;
+}
+
+.dark {
+  --bg: #0b1220;
+  --surface: #10243a;
+  --surface-alt: #152e4a;
+  --text: #f4f8fc;
+  --text-muted: #b0c1d4;
+  --border: #203b5a;
+}
+
+html,
+body {
+  background: var(--bg);
+  color: var(--text);
+  overflow-x: hidden;
+  font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+}
+
+/* Lightweight winter mist background shimmer */
+.hero-mist {
+  background:
+    radial-gradient(650px circle at 15% 15%, rgba(86, 199, 197, 0.16), transparent 60%),
+    radial-gradient(650px circle at 85% 10%, rgba(79, 140, 255, 0.18), transparent 60%),
+    radial-gradient(500px circle at 50% 90%, rgba(165, 216, 255, 0.08), transparent 65%);
+}
+
+.card-surface {
+  background: var(--surface);
+  border: 1px solid var(--border);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+@keyframes routeDash {
+  to {
+    stroke-dashoffset: -40;
+  }
+}
+
+.animate-route-dash {
+  stroke-dasharray: 8 6;
+  animation: routeDash 1.8s linear infinite;
+}
+
+@keyframes orbPulse {
+  0%, 100% {
+    transform: scale(1);
+    opacity: 0.85;
+  }
+  50% {
+    transform: scale(1.08);
+    opacity: 1;
+  }
+}
+
+.animate-orb {
+  animation: orbPulse 2.2s ease-in-out infinite;
+}
