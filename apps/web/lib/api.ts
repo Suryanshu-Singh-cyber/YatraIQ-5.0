@@ -23,6 +23,27 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
   return res.json() as Promise<T>;
 }
 
+
+export interface ChatTurn {
+  role: "user" | "assistant";
+  content: string;
+}
+
+export interface ChatPayload {
+  message: string;
+  journey_id?: string;
+  language: string;
+  voice_mode?: boolean;
+  session_id?: string;
+  history?: ChatTurn[];
+}
+
+export interface ChatStreamHandlers {
+  onMeta?: (meta: any) => void;
+  onToken?: (text: string) => void;
+  onDone?: (data: any) => void;
+}
+
 export const api = {
   health: () => request<{ status: string }>("/api/health"),
   systemStatus: () => request<Record<string, any>>("/api/system/status"),
@@ -90,8 +111,71 @@ export const api = {
   removeSavedDestination: (id: string) =>
     request<any>(`/api/saved-destinations/${encodeURIComponent(id)}`, { method: "DELETE" }),
   aiStatus: () => request<any>("/api/ai/status"),
-  chat: (body: { message: string; journey_id?: string; language: string; voice_mode?: boolean }) =>
+  chat: (body: ChatPayload) =>
     request<any>("/api/ai/chat", { method: "POST", body: JSON.stringify(body) }),
+  chatStream: async (body: ChatPayload, handlers: ChatStreamHandlers, signal?: AbortSignal) => {
+    const res = await fetch(`${API_BASE}/api/ai/chat/stream`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+      cache: "no-store",
+      signal,
+    });
+    if (!res.ok || !res.body) {
+      let detail = `Request failed (${res.status})`;
+      try {
+        const err = await res.json();
+        detail = err.detail || err.error || detail;
+      } catch {
+        // ignore parse error
+      }
+      throw new Error(detail);
+    }
+    const reader = res.body.getReader();
+    const decoder = new TextDecoder();
+    let buffer = "";
+    while (true) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      buffer += decoder.decode(value, { stream: true });
+      let idx = buffer.indexOf("\n\n");
+      while (idx !== -1) {
+        const raw = buffer.slice(0, idx);
+        buffer = buffer.slice(idx + 2);
+        let event = "message";
+        let data = "";
+        for (const line of raw.split("\n")) {
+          if (line.startsWith("event:")) event = line.slice(6).trim();
+          else if (line.startsWith("data:")) data += line.slice(5).trim();
+        }
+        if (data) {
+          try {
+            const parsed = JSON.parse(data);
+            if (event === "meta") handlers.onMeta?.(parsed);
+            else if (event === "token") handlers.onToken?.(parsed.text || "");
+            else if (event === "done") handlers.onDone?.(parsed);
+          } catch {
+            // ignore malformed chunk
+          }
+        }
+        idx = buffer.indexOf("\n\n");
+      }
+    }
+  },
+  voiceSTT: (file: Blob, languageCode: string, filename = "recording.webm") => {
+    const fd = new FormData();
+    fd.append("file", file, filename);
+    fd.append("language_code", languageCode);
+    return request<{ transcript: string; language_code?: string | null; model: string; engine: string }>(
+      "/api/voice/stt",
+      { method: "POST", body: fd }
+    );
+  },
+  voiceTTS: (body: { text: string; language: string; speaker?: string }) =>
+    request<{ audio_base64: string; mime: string; language_code: string; model: string }>("/api/voice/tts", {
+      method: "POST",
+      body: JSON.stringify(body),
+    }),
   getProfile: () => request<{ profile: any }>("/api/profile"),
   updateProfile: (body: Record<string, any>) =>
     request<{ profile: any }>("/api/profile", { method: "PUT", body: JSON.stringify(body) }),

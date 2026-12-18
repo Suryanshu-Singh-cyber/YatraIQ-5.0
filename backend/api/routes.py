@@ -1,6 +1,7 @@
 """REST API routes for YatraIQ 5.0."""
 from __future__ import annotations
 
+import asyncio
 import json
 import uuid
 from datetime import datetime, timedelta, timezone
@@ -8,10 +9,11 @@ from pathlib import Path
 from typing import Any, Optional
 
 from fastapi import APIRouter, File, Form, HTTPException, Query, UploadFile
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, StreamingResponse
+from starlette.concurrency import run_in_threadpool
 
 from backend.adapters.aws_adapter import get_aws_service_status, log_structured_event, publish_material_alert
-from backend.agents.yatrasaathi import answer_query, get_ai_status
+from backend.agents.yatrasaathi import answer_conversation, answer_query, get_ai_status
 from backend.domain.benchmark import run_benchmark
 from backend.domain.engine import evaluate_journey, run_resilience_stress_test
 from backend.schemas.models import (
@@ -25,10 +27,12 @@ from backend.schemas.models import (
     ProfileUpdate,
     ShareLinkRequest,
     SimulationRequest,
+    TTSRequest,
 )
 from backend.services.ocr import extract_text_from_image, get_ocr_status, parse_announcement_text
 from backend.services.tourism import generate_itinerary, get_destination, list_destinations
 from backend.services.weather import fetch_weather
+from backend.services.sarvam import SarvamError, sarvam_configured, synthesize_speech, transcribe_audio
 from backend.storage.db import db
 
 router = APIRouter(prefix="/api")
@@ -464,7 +468,7 @@ def delete_saved_destination(dest_id: str) -> dict[str, Any]:
 
 
 # ---------------------------------------------------------------------------
-# YatraSaathi AI Assistant
+# YatraSaathi AI Assistant (Sarvam AI conversational + voice)
 # ---------------------------------------------------------------------------
 
 @router.get("/ai/status")
@@ -472,14 +476,116 @@ def ai_status() -> dict[str, Any]:
     return get_ai_status()
 
 
-@router.post("/ai/chat")
-def ai_chat(req: ChatRequest) -> dict[str, Any]:
-    journey = db.get_journey(req.journey_id) if req.journey_id else None
+def _load_journey(journey_id: Optional[str]) -> tuple[Any, list[Any]]:
+    journey = db.get_journey(journey_id) if journey_id else None
     if journey is None:
         journeys = db.list_journeys()
         journey = journeys[0] if journeys else None
     obs = db.get_observations(journey.id) if journey else []
-    return answer_query(req.message, journey, obs, language=req.language)
+    return journey, obs
+
+
+@router.post("/ai/chat")
+async def ai_chat(req: ChatRequest) -> dict[str, Any]:
+    journey, obs = _load_journey(req.journey_id)
+    return await answer_conversation(
+        req.message,
+        journey,
+        obs,
+        language=req.language,
+        history=req.history,
+        voice_mode=req.voice_mode,
+        session_id=req.session_id,
+    )
+
+
+def _sse(event: str, payload: dict[str, Any]) -> str:
+    return f"event: {event}\ndata: {json.dumps(payload, ensure_ascii=False)}\n\n"
+
+
+@router.post("/ai/chat/stream")
+async def ai_chat_stream(req: ChatRequest) -> StreamingResponse:
+    journey, obs = _load_journey(req.journey_id)
+    result = await answer_conversation(
+        req.message,
+        journey,
+        obs,
+        language=req.language,
+        history=req.history,
+        voice_mode=req.voice_mode,
+        session_id=req.session_id,
+    )
+
+    async def event_generator():
+        meta = {
+            "engine": result.get("engine"),
+            "tools_called": result.get("tools_called", []),
+            "quick_replies": result.get("quick_replies", []),
+            "plan": result.get("plan"),
+            "language": result.get("language"),
+            "stage": result.get("stage"),
+            "journey_id": result.get("journey_id"),
+            "disclaimer": result.get("disclaimer"),
+        }
+        yield _sse("meta", meta)
+        reply = result.get("reply", "")
+        words = reply.split(" ")
+        buffer = ""
+        for index, word in enumerate(words):
+            buffer += (word if index == 0 else " " + word)
+            if len(buffer) >= 3 or index == len(words) - 1:
+                yield _sse("token", {"text": buffer})
+                buffer = ""
+                await asyncio.sleep(0.022)
+        yield _sse("done", {"reply": reply, "engine": result.get("engine")})
+
+    return StreamingResponse(
+        event_generator(),
+        media_type="text/event-stream",
+        headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
+    )
+
+
+@router.post("/voice/stt")
+async def voice_stt(
+    file: UploadFile = File(...),
+    language_code: str = Form("unknown"),
+    mode: str = Form("transcribe"),
+) -> dict[str, Any]:
+    if not sarvam_configured():
+        raise HTTPException(
+            status_code=503,
+            detail="Sarvam AI speech-to-text is not configured. Set SARVAM_API_KEY in the backend environment (browser speech recognition fallback is available).",
+        )
+    audio = await file.read()
+    if not audio:
+        raise HTTPException(status_code=400, detail="Empty audio upload.")
+    if len(audio) > 10 * 1024 * 1024:
+        raise HTTPException(status_code=413, detail="Audio upload is too large.")
+    try:
+        return await run_in_threadpool(
+            transcribe_audio,
+            audio,
+            file.filename or "recording.webm",
+            file.content_type or "audio/webm",
+            language_code,
+            mode,
+        )
+    except SarvamError as exc:
+        raise HTTPException(status_code=502, detail=str(exc)) from exc
+
+
+@router.post("/voice/tts")
+async def voice_tts(req: TTSRequest) -> dict[str, Any]:
+    if not sarvam_configured():
+        raise HTTPException(
+            status_code=503,
+            detail="Sarvam AI text-to-speech is not configured. Set SARVAM_API_KEY (browser speech synthesis fallback is available).",
+        )
+    try:
+        return await run_in_threadpool(synthesize_speech, req.text, req.language, req.speaker)
+    except SarvamError as exc:
+        raise HTTPException(status_code=502, detail=str(exc)) from exc
 
 
 # ---------------------------------------------------------------------------

@@ -19,6 +19,9 @@ from backend.schemas.models import Journey, Observation, SimulationRequest
 from backend.services.tourism import generate_itinerary, list_destinations
 from backend.schemas.models import ItineraryRequest
 from backend.storage.db import db
+from backend.services.sarvam import chat_completion as sarvam_chat, check_sarvam_status, sarvam_configured
+from backend.services.trip_planner import analyze_conversation, build_planner_result, planner_prompt, quick_replies_for, DISCLAIMER
+from backend.services.weather import fetch_weather
 
 ALLOWLISTED_TOOLS: list[str] = [
     "get_journey_status",
@@ -86,25 +89,38 @@ def _check_ollama_status() -> dict[str, Any]:
 
 def get_ai_status() -> dict[str, Any]:
     ollama = _check_ollama_status()
+    sarvam = check_sarvam_status()
     strands_installed = False
     try:
         import strands  # noqa: F401
         strands_installed = True
     except Exception:
         strands_installed = False
+    if sarvam["configured"]:
+        mode = "SARVAM_AI"
+    elif ollama["available"]:
+        mode = "OLLAMA_LOCAL_LLM"
+    else:
+        mode = "DETERMINISTIC_GROUNDED_FALLBACK"
     return {
+        "sarvam": sarvam,
         "ollama": ollama,
         "bedrock_enabled": settings.enable_bedrock,
         "bedrock_model_id": settings.bedrock_model_id,
         "strands_package_installed": strands_installed,
         "strands_active": False,
         "strands_note": (
-            "strands-agents package detected, using direct Ollama + allowlisted tool orchestrator for reliable local execution."
+            "strands-agents package detected, using direct Sarvam/Ollama + allowlisted tool orchestrator for reliable local execution."
             if strands_installed
-            else "Using direct Ollama + allowlisted tool orchestrator."
+            else "Using direct Sarvam/Ollama + allowlisted tool orchestrator."
         ),
         "allowlisted_tools": ALLOWLISTED_TOOLS,
-        "mode": "OLLAMA_LOCAL_LLM" if ollama["available"] else "DETERMINISTIC_GROUNDED_FALLBACK",
+        "voice": {
+            "stt": "sarvam" if sarvam["configured"] else "browser_speech_recognition",
+            "tts": "sarvam" if sarvam["configured"] else "browser_speech_synthesis",
+            "streaming": True,
+        },
+        "mode": mode,
     }
 
 
@@ -348,14 +364,47 @@ def answer_query(
     journey: Optional[Journey],
     observations: list[Observation],
     language: str = "en",
+    history: Optional[list[dict[str, str]]] = None,
 ) -> dict[str, Any]:
-    """Run grounded tool execution + optional single-pass Ollama explanation."""
+    """Run grounded tool execution + optional Sarvam AI / Ollama explanation."""
     tools_called, tool_outputs, assessment = _run_tools_for_query(message, journey, observations, language)
     ollama_status = _check_ollama_status()
     reply = ""
     engine_used = "DETERMINISTIC_GROUNDED_FALLBACK"
 
-    if ollama_status["available"]:
+    if sarvam_configured():
+        system_prompt = (
+            "You are YatraSaathi, an honest, concise travel recovery AI assistant for YatraIQ 5.0.\n"
+            f"Respond in language code: {language} (support English, Hindi, or Hinglish naturally).\n"
+            "STRICT RULES:\n"
+            "- Only cite numbers, ETAs, costs, statuses, and alternatives present in TOOL_OUTPUTS.\n"
+            "- Never invent booking confirmations, live fares, or probabilities.\n"
+            "- Mention briefly if data is SIMULATED or ESTIMATED.\n"
+            "- Keep the reply concise (3-5 sentences) and actionable.\n"
+        )
+        messages = [{"role": "system", "content": system_prompt}]
+        for turn in (history or [])[-8:]:
+            role = str(turn.get("role") or "").lower()
+            content = str(turn.get("content") or "")
+            if role in {"user", "assistant"} and content.strip():
+                messages.append({"role": role, "content": content})
+        messages.append({
+            "role": "user",
+            "content": (
+                f"USER_QUESTION: {message}\n\n"
+                f"LIVE_CONTEXT: journey={journey.name if journey else None}; revision={journey.revision if journey else None}\n\n"
+                f"TOOL_OUTPUTS: {json.dumps(tool_outputs, ensure_ascii=False, default=str)[:3200]}"
+            ),
+        })
+        try:
+            text = sarvam_chat(messages, temperature=0.3, max_tokens=600)
+            if text:
+                reply = text
+                engine_used = f"SARVAM:{settings.sarvam_chat_model}"
+        except Exception:
+            reply = ""
+
+    if not reply and ollama_status["available"]:
         prompt = (
             "You are YatraSaathi, an honest, concise travel recovery AI assistant for YatraIQ 5.0.\n"
             f"Respond in language code: {language} (support English, Hindi, or Hinglish naturally).\n"
@@ -393,3 +442,67 @@ def answer_query(
         "journey_id": journey.id if journey else None,
         "disclaimer": "Read-only decision support. YatraSaathi never performs unauthorized bookings or sends external messages.",
     }
+
+
+async def answer_conversation(
+    message: str,
+    journey: Optional[Journey],
+    observations: list[Observation],
+    language: str = "en",
+    history: Optional[list[dict[str, str]]] = None,
+    voice_mode: bool = False,
+    session_id: Optional[str] = None,
+) -> dict[str, Any]:
+    """Full conversational turn: multi-turn trip planner first, then general grounded Q&A."""
+    history = history or []
+    analysis = analyze_conversation(message, history, language)
+    lang = analysis.get("language") or language
+
+    if analysis.get("handled"):
+        weather = None
+        dest = analysis.get("destination")
+        if analysis.get("stage") == "ready" and dest:
+            try:
+                weather = await fetch_weather(dest["lat"], dest["lon"], location_name=dest["name"])
+            except Exception:
+                weather = None
+        result = build_planner_result(analysis, weather=weather, language=lang)
+        reply = result["reply"]
+        engine_used = "DETERMINISTIC_PLANNER"
+        if sarvam_configured():
+            try:
+                messages = planner_prompt(analysis, result, message, history, lang)
+                text = sarvam_chat(messages, temperature=0.35, max_tokens=700, session_id=session_id)
+                if text:
+                    reply = text
+                    engine_used = f"SARVAM:{settings.sarvam_chat_model}"
+            except Exception:
+                pass
+        plan = result["plan"]
+        grounded = {
+            "planner": {
+                "stage": result["stage"],
+                "slots": result["slots"],
+                "options": plan["options"] if plan else [],
+                "best": plan["best_mode"] if plan else None,
+                "weather": weather if (weather and weather.get("status") == "AVAILABLE") else None,
+            }
+        }
+        return {
+            "reply": reply,
+            "language": lang,
+            "engine": engine_used,
+            "tools_called": result["tools_called"],
+            "grounded_data": grounded,
+            "journey_id": journey.id if journey else None,
+            "plan": plan,
+            "quick_replies": result["quick_replies"],
+            "stage": result["stage"],
+            "disclaimer": DISCLAIMER,
+        }
+
+    base = answer_query(message, journey, observations, language=language, history=history)
+    base["plan"] = None
+    base["quick_replies"] = quick_replies_for("start", lang)
+    base["stage"] = "general"
+    return base

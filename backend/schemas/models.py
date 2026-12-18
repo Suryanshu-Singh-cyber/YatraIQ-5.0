@@ -249,6 +249,14 @@ class ChatRequest(BaseModel):
     journey_id: Optional[str] = None
     language: str = "en"
     voice_mode: bool = False
+    session_id: Optional[str] = None
+    history: list[dict[str, str]] = Field(default_factory=list)
+
+
+class TTSRequest(BaseModel):
+    text: str = Field(min_length=1, max_length=3000)
+    language: str = "en"
+    speaker: Optional[str] = None
 
 
 class ItineraryRequest(BaseModel):
