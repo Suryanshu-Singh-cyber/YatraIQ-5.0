@@ -66,7 +66,11 @@ async def _get_journey_weather(journey: Journey) -> dict[str, Any]:
 
 def _evaluate_and_persist(journey: Journey, previous_status: Optional[str] = None, weather: Optional[dict[str, Any]] = None) -> dict[str, Any]:
     obs = db.get_observations(journey.id)
-    assessment = evaluate_journey(journey, obs, weather_snapshot=weather, previous_status=previous_status)
+    previous_assessment = db.get_latest_decision_payload(journey.id)
+    assessment = evaluate_journey(
+        journey, obs, weather_snapshot=weather, previous_status=previous_status,
+        previous_assessment=previous_assessment,
+    )
     db.record_decision(journey.id, journey.revision, assessment)
     new_alerts = db.save_alerts(assessment.get("alerts", []))
     if new_alerts > 0:
@@ -304,7 +308,37 @@ def approve_recovery(journey_id: str, req: ApprovalRequest) -> dict[str, Any]:
     }
 
 
-@router.get("/journeys/{journey_id}/stress-test")
+@router.post("/journeys/{journey_id}/watch")
+async def watch_journey(journey_id: str) -> dict[str, Any]:
+    """Change Watch: recompute assessment, report material changes, and emit deduplicated alerts."""
+    _guard_public_journey(journey_id)
+    journey = db.get_journey(journey_id)
+    if not journey:
+        raise HTTPException(status_code=404, detail="Journey not found.")
+    previous = db.get_latest_decision_payload(journey_id)
+    obs = db.get_observations(journey_id)
+    weather = await _get_journey_weather(journey)
+    previous_status = previous.get("connection", {}).get("status") if previous else None
+    assessment = evaluate_journey(
+        journey, obs, weather_snapshot=weather, previous_status=previous_status,
+        previous_assessment=previous,
+    )
+    db.record_decision(journey_id, journey.revision, assessment)
+    inserted = db.save_alerts(assessment.get("alerts", []))
+    watch = assessment.get("change_watch") or {}
+    return {
+        "journey_id": journey_id,
+        "revision": journey.revision,
+        "has_material_change": watch.get("has_material_change", False),
+        "changes": watch.get("changes", []),
+        "monitoring_mode": watch.get("mode"),
+        "note": watch.get("note"),
+        "new_alerts_persisted": inserted,
+        "assessment": assessment,
+    }
+
+
+@router.post("/journeys/{journey_id}/stress-test")
 def stress_test(journey_id: str) -> dict[str, Any]:
     _guard_public_journey(journey_id)
     journey = db.get_journey(journey_id)
@@ -579,6 +613,7 @@ async def ai_chat_stream(req: ChatRequest) -> StreamingResponse:
     async def event_generator():
         meta = {
             "engine": result.get("engine"),
+            "agent_evidence": result.get("agent_evidence"),
             "tools_called": result.get("tools_called", []),
             "quick_replies": result.get("quick_replies", []),
             "plan": result.get("plan"),
@@ -693,12 +728,43 @@ def read_share_link(token: str) -> dict[str, Any]:
         raise HTTPException(status_code=404, detail="Journey not found.")
     obs = db.get_observations(journey.id)
     assessment = evaluate_journey(journey, obs)
+    conn = assessment["connection"]
+    status = conn["status"]
+    narrative = (
+        "Journey is progressing under stated bounds."
+        if status == "FEASIBLE"
+        else "Connection is uncertain — passenger is monitoring official updates."
+        if status == "UNCERTAIN"
+        else "Passenger is evaluating alternatives."
+        if status == "INFEASIBLE"
+        else "Waiting for confirmed journey information."
+    )
+    best = assessment["recovery"].get("best_candidate")
+    approved = next(
+        (c for c in assessment["recovery"]["feasible"] if c["id"] == journey.approved_recovery_id),
+        None,
+    )
     return {
         "journey_name": journey.name,
-        "status": assessment["connection"]["status"],
+        "status": status,
         "headline": assessment["waitwise"]["headline"],
-        "expires_at": link["expires_at"],
+        "narrative": narrative,
         "read_only": True,
+        "updated_at": datetime.now(timezone.utc).isoformat(),
+        "expires_at": link["expires_at"],
+        "estimated_arrival_range": {
+            "earliest": conn.get("earliest_arrival"),
+            "latest": conn.get("latest_arrival"),
+        },
+        "recovery_plan_selected": bool(journey.approved_recovery_id),
+        "approved_plan_title": approved["title"] if approved else None,
+        "family_update_draft": assessment.get("rescue_kit", {}).get("actions") and (
+            f"Update: My journey ({journey.name}) is currently {status}. {assessment['waitwise']['headline']}"
+            + (f" Reviewing backup: {best['title']}." if best else "")
+            + " I will confirm once settled."
+        ),
+        "data_mode": journey.data_mode.value,
+        "notice": "Read-only summary shared by the passenger. No personal or account data is included.",
     }
 
 

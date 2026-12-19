@@ -496,3 +496,177 @@ def test_sam_risk_handler_returns_grounded_assessment():
     assert body["journey_id"] == "demo-in-winter-rail"
     assert body["connection"]["status"] in {"UNCERTAIN", "LIKELY_FEASIBLE", "LIKELY_MISSED"}
     assert "waitwise" in body and "recovery_feasible_count" in body
+
+
+# ---------------------------------------------------------------------------
+# YatraIQ 5.1 additions
+# ---------------------------------------------------------------------------
+
+def test_regret_analysis_uses_engine_outputs():
+    from backend.domain.engine import compute_regret_analysis
+    j, obs = build_demo_a_india_winter_rail()
+    res = evaluate_journey(j, obs)
+    regret = res["regret"]
+    assert regret is not None
+    assert "COUNTERFACTUAL" in regret["label"]
+    ids = [a["id"] for a in regret["actions"]]
+    assert ids == ["switch_now", "wait_15", "wait_30", "continue_original"]
+    for a in regret["actions"]:
+        assert "feasible_options" in a and "deadline_consequence" in a
+        assert a["estimated_bound"] is True
+    assert len(regret["wait_curve"]) >= 5
+    assert isinstance(regret["conclusion"], str) and regret["conclusion"]
+
+
+def test_change_watch_detects_material_difference():
+    j, obs = build_demo_a_india_winter_rail()
+    base = evaluate_journey(j, obs)
+    prev = dict(base)
+    prev["connection"] = dict(base["connection"])
+    prev["connection"]["status"] = "FEASIBLE"
+    prev["connection"]["best_slack_minutes"] = 80.0
+    current = evaluate_journey(j, obs, previous_assessment=prev)
+    watch = current["change_watch"]
+    kinds = {c["kind"] for c in watch["changes"]}
+    assert watch["has_material_change"] is True
+    assert "STATUS_CHANGE" in kinds
+    assert "DELAY_INCREASED" in kinds
+    for c in watch["changes"]:
+        assert c["what_changed"] and c["why_it_matters"] and c["verify"]
+
+
+def test_alerts_are_deduplicated_and_explainable():
+    j, obs = build_demo_a_india_winter_rail()
+    res = evaluate_journey(j, obs)
+    keys = [a["dedup_key"] for a in res["alerts"]]
+    assert len(keys) == len(set(keys))
+    for a in res["alerts"]:
+        assert a["what_changed"] and a["why_it_matters"] and a["verify"]
+
+
+def test_ripple_graph_contains_recovery_node_and_edges():
+    j, obs = build_demo_a_india_winter_rail()
+    res = evaluate_journey(j, obs)
+    nodes = res["ripple"]["nodes"]
+    edges = res["ripple"]["edges"]
+    assert any(n["type"] == "leg" for n in nodes)
+    assert any(n["type"] == "commitment" for n in nodes)
+    best = res["recovery"]["best_candidate"]
+    if best:
+        rid = f"recovery-{best['id']}"
+        assert any(n["id"] == rid for n in nodes)
+        assert any(e["to"] == rid for e in edges)
+
+
+def test_rescue_kit_respects_passenger_constraints():
+    j, _ = build_demo_a_india_winter_rail()
+    j.preferences.accessibility.limited_mobility = True
+    j.preferences.accessibility.step_free_required = True
+    res = evaluate_journey(j, [])
+    kit = res["rescue_kit"]
+    assert "mobility_limited" in kit["passenger_tags"]
+    ids = {a["id"] for a in kit["actions"]}
+    assert "transfer-accessibility" in ids
+    assert "official-rail-help" in ids
+    rail = next(a for a in kit["actions"] if a["id"] == "official-rail-help")
+    assert rail["link"].startswith("https://railmadil" if False else "https://railmadad")
+    assert "READ_ONLY" in kit["label"]
+
+
+def test_change_watch_endpoint_is_idempotent_on_repeat(client):
+    client.post("/api/demo/reset")
+    r1 = client.post("/api/journeys/demo-in-winter-rail/watch")
+    assert r1.status_code == 200
+    r2 = client.post("/api/journeys/demo-in-winter-rail/watch")
+    assert r2.status_code == 200
+    assert r2.json()["new_alerts_persisted"] == 0
+    assert r2.json()["monitoring_mode"] == "USER_TRIGGERED_OR_SCHEDULED_RECALCULATION"
+
+
+def test_share_link_recipient_fields_expiry_and_revocation(client):
+    from backend.storage.db import db as db_mod_local
+    r = client.post("/api/share-links", json={"journey_id": "demo-in-winter-rail", "expires_hours": 12, "consent_confirmed": False})
+    assert r.status_code == 400
+    r = client.post("/api/share-links", json={"journey_id": "demo-in-winter-rail", "expires_hours": 12, "consent_confirmed": True})
+    assert r.status_code == 200
+    token = r.json()["share_link"]["token"]
+    assert len(token) >= 16
+    read = client.get(f"/api/share-links/{token}")
+    assert read.status_code == 200
+    body = read.json()
+    assert body["read_only"] is True
+    assert "estimated_arrival_range" in body
+    assert body["narrative"]
+    assert body["notice"]
+    assert "account" not in str(body).lower() or "no personal" in body["notice"].lower()
+    # Expire the link directly and confirm rejection
+    with db_mod_local._connect() as conn:
+        conn.execute("UPDATE share_links SET expires_at = ? WHERE token = ?", ("2000-01-01T00:00:00+00:00", token))
+    assert client.get(f"/api/share-links/{token}").status_code == 404
+    r2 = client.post("/api/share-links", json={"journey_id": "demo-in-winter-rail", "expires_hours": 12, "consent_confirmed": True})
+    t2 = r2.json()["share_link"]["token"]
+    assert client.delete(f"/api/share-links/{t2}").status_code == 200
+    assert client.get(f"/api/share-links/{t2}").status_code == 404
+    assert client.get("/api/share-links/nonexistent-token-xyz").status_code == 404
+
+
+def test_ocr_status_mentions_browser_fallback(client):
+    r = client.get("/api/ocr/status")
+    assert r.status_code == 200
+    body = r.json()
+    assert body["browser_ocr_fallback"] == "tesseract.js"
+    assert body["mode"] in {"TESSERACT_OCR", "TYPED_FALLBACK_ONLY"}
+
+
+def test_invalid_image_upload_rejected(client):
+    r = client.post(
+        "/api/ocr/extract",
+        files={"file": ("bad.png", b"not-an-image", "image/png")},
+    )
+    assert r.status_code == 400
+
+
+def test_ai_status_reports_strands_tools_and_fallback_evidence(client):
+    r = client.get("/api/ai/status")
+    assert r.status_code == 200
+    body = r.json()
+    assert "strands_active" in body
+    assert "assess_connection_risk" in body["strands_tools"]
+    assert len(body["strands_tools"]) == 11
+    chat = client.post("/api/ai/chat", json={"message": "What should I do now?", "journey_id": "demo-in-winter-rail", "language": "en"})
+    assert chat.status_code == 200
+    assert chat.json()["agent_evidence"]["agent_mode"]
+
+
+def test_benchmark_14_scenarios_and_metrics():
+    bench = run_benchmark()
+    assert bench["scenarios_count"] == 14
+    y = bench["yatraiq_5"]
+    assert y["duplicate_alert_count"] == 0
+    for key in ("uncertain_rate_pct", "missed_viable_opportunities", "decision_window_accuracy_pct", "avg_decision_latency_ms"):
+        assert key in y
+    assert bench["limitations"]
+
+
+def test_monitor_handler_idempotent_and_sam_matches_engine():
+    import json as _json
+    from backend.handlers.aws_lambda import risk_handler
+    j, obs = build_demo_a_india_winter_rail()
+    direct = evaluate_journey(j, obs)
+    sam = _json.loads(risk_handler({"body": "{}"})["body"])
+    assert sam["connection"]["status"] == direct["connection"]["status"]
+    assert sam["waitwise"]["action"] == direct["waitwise"]["action"]
+    assert sam["recovery_feasible_count"] == direct["recovery"]["feasible_count"]
+    m1 = _json.loads(monitor_handler({})["body"])
+    m2 = _json.loads(monitor_handler({})["body"])
+    assert m1["connection_status"] == m2["connection_status"]
+    assert m1["dynamodb"]["status"] == "SKIPPED_LOCAL_MODE"
+
+
+def test_invalid_recovery_selection_rejected(client):
+    client.post("/api/demo/reset")
+    r = client.post(
+        "/api/journeys/demo-in-winter-rail/approve",
+        json={"candidate_id": "does-not-exist", "expected_revision": 1, "acknowledge_unverified_booking": True, "notes": ""},
+    )
+    assert r.status_code in {400, 409}

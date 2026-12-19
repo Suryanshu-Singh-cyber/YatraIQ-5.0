@@ -268,7 +268,69 @@ export interface Assessment {
     severity: string;
     title: string;
     message: string;
+    what_changed?: string;
+    why_it_matters?: string;
+    verify?: string;
+    decision_window_minutes?: number | null;
   }>;
+  regret?: {
+    label: string;
+    conclusion: string;
+    currency: string;
+    actions: Array<{
+      id: string;
+      label: string;
+      wait_minutes: number;
+      feasible_options: number;
+      cheapest_cost: number | null;
+      best_option: string | null;
+      arrival_range: { earliest: string; latest: string } | null;
+      deadline_consequence: string;
+      information_uncertainty: string;
+      recovery_flexibility: number;
+      latest_decision_minutes: number | null;
+      first_option_expiry_minutes: number | null;
+      currency: string;
+      estimated_bound: boolean;
+    }>;
+    wait_curve: Array<{
+      offset_minutes: number;
+      feasible_options: number;
+      cheapest_cost: number | null;
+      extra_cost: number | null;
+      best_option: string | null;
+      deadline_safe: boolean;
+    }>;
+  };
+  change_watch?: {
+    computed_at: string;
+    mode: string;
+    note: string;
+    has_material_change: boolean;
+    changes: Array<{
+      kind: string;
+      severity: string;
+      what_changed: string;
+      why_it_matters: string;
+      verify: string;
+      decision_window_minutes?: number | null;
+      evidence_timestamps: string[];
+    }>;
+  };
+  rescue_kit?: {
+    label: string;
+    passenger_tags: string[];
+    actions: Array<{
+      id: string;
+      title: string;
+      detail: string;
+      link: string | null;
+      link_label: string | null;
+      applies_when: string;
+    }>;
+    deadline_warnings: string[];
+  };
+  strands_agent?: any;
 }
 
 export interface Destination {

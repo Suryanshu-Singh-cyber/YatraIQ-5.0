@@ -20,6 +20,7 @@ from backend.services.tourism import generate_itinerary, list_destinations
 from backend.schemas.models import ItineraryRequest
 from backend.storage.db import db
 from backend.services.sarvam import chat_completion as sarvam_chat, check_sarvam_status, sarvam_configured
+from backend.agents.strands_agent import run_strands_turn, strands_sdk_available, STRANDS_TOOL_NAMES
 from backend.services.trip_planner import analyze_conversation, build_planner_result, planner_prompt, quick_replies_for, DISCLAIMER
 from backend.services.weather import fetch_weather
 
@@ -90,14 +91,12 @@ def _check_ollama_status() -> dict[str, Any]:
 def get_ai_status() -> dict[str, Any]:
     ollama = _check_ollama_status()
     sarvam = check_sarvam_status()
-    strands_installed = False
-    try:
-        import strands  # noqa: F401
-        strands_installed = True
-    except Exception:
-        strands_installed = False
+    strands_installed = strands_sdk_available()
+    strands_active = bool(strands_installed and ollama["available"])
     if sarvam["configured"]:
         mode = "SARVAM_AI"
+    elif strands_active:
+        mode = "STRANDS_AGENT_LOCAL"
     elif ollama["available"]:
         mode = "OLLAMA_LOCAL_LLM"
     else:
@@ -108,11 +107,17 @@ def get_ai_status() -> dict[str, Any]:
         "bedrock_enabled": settings.enable_bedrock,
         "bedrock_model_id": settings.bedrock_model_id,
         "strands_package_installed": strands_installed,
-        "strands_active": False,
+        "strands_active": strands_active,
+        "strands_model_provider": f"OllamaModel:{ollama['model']}" if strands_active else None,
+        "strands_tools": STRANDS_TOOL_NAMES,
         "strands_note": (
-            "strands-agents package detected, using direct Sarvam/Ollama + allowlisted tool orchestrator for reliable local execution."
-            if strands_installed
-            else "Using direct Sarvam/Ollama + allowlisted tool orchestrator."
+            f"Strands Agents SDK active with OllamaModel ({ollama['model']}), bounded to 6 tool calls and 30s."
+            if strands_active
+            else (
+                "strands-agents SDK installed; no local Ollama model available on this runtime."
+                if strands_installed
+                else "strands-agents SDK not installed; using direct allowlisted tool orchestrator."
+            )
         ),
         "allowlisted_tools": ALLOWLISTED_TOOLS,
         "voice": {
@@ -404,6 +409,21 @@ def answer_query(
         except Exception:
             reply = ""
 
+    agent_evidence: Optional[dict[str, Any]] = None
+    if not reply and ollama_status["available"] and journey is not None and assessment is not None:
+        strands_res = run_strands_turn(
+            message, journey, observations, language, assessment, tool_outputs,
+            ollama_status["model"],
+        )
+        if strands_res:
+            if strands_res.get("agent_evidence"):
+                agent_evidence = strands_res["agent_evidence"]
+            if strands_res.get("reply"):
+                reply = strands_res["reply"]
+                engine_used = strands_res["engine"]
+                if strands_res.get("tools_called"):
+                    tools_called = list(dict.fromkeys(tools_called + strands_res["tools_called"]))
+
     if not reply and ollama_status["available"]:
         prompt = (
             "You are YatraSaathi, an honest, concise travel recovery AI assistant for YatraIQ 5.0.\n"
@@ -433,11 +453,27 @@ def answer_query(
     if not reply:
         reply = _format_grounded_fallback(message, language, journey, assessment, tool_outputs)
 
+    if agent_evidence is None:
+        agent_evidence = {
+            "agent_mode": "STRANDS_AGENTS_SDK" if engine_used.startswith("STRANDS") else (
+                "SARVAM_GROUNDED_ORCHESTRATOR" if engine_used.startswith("SARVAM") else (
+                    "OLLAMA_GROUNDED_PROMPT" if engine_used.startswith("OLLAMA") else "DETERMINISTIC_GROUNDED_FALLBACK"
+                )
+            ),
+            "provider": "Sarvam AI" if engine_used.startswith("SARVAM") else ("Ollama" if engine_used.startswith("OLLAMA") else "Canonical engine"),
+            "model": engine_used,
+            "tools_executed": tools_called,
+            "data_freshness": assessment["signal_trust"]["trust_label"] if assessment else None,
+            "recommendation_explanation": assessment["waitwise"]["headline"] if assessment else None,
+            "executed_at": assessment["evaluated_at"] if assessment else None,
+        }
+
     return {
         "reply": reply,
         "language": language,
         "engine": engine_used,
         "tools_called": tools_called,
+        "agent_evidence": agent_evidence,
         "grounded_data": tool_outputs,
         "journey_id": journey.id if journey else None,
         "disclaimer": "Read-only decision support. YatraSaathi never performs unauthorized bookings or sends external messages.",

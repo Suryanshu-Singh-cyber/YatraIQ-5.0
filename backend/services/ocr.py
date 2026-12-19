@@ -35,10 +35,11 @@ def get_ocr_status() -> dict[str, Any]:
         "binary_path": binary,
         "mode": "TESSERACT_OCR" if available else "TYPED_FALLBACK_ONLY",
         "note": (
-            "Tesseract OCR ready."
+            "Tesseract OCR ready (server-side)."
             if available
-            else "Tesseract binary not found on PATH. Image preview works; use typed announcement fallback or install Tesseract OCR."
+            else "Server Tesseract binary not found. The web app falls back to genuine in-browser OCR (tesseract.js) and typed review."
         ),
+        "browser_ocr_fallback": "tesseract.js",
     }
 
 

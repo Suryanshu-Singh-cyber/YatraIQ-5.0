@@ -15,6 +15,7 @@ interface YatraState {
   loading: boolean;
   error: string | null;
   offlineCached: boolean;
+  isOffline: boolean;
   lastSyncedAt: string | null;
   toast: { message: string; type: "info" | "success" | "warn" | "error" } | null;
 
@@ -38,6 +39,7 @@ export const useYatraStore = create<YatraState>((set, get) => ({
   loading: false,
   error: null,
   offlineCached: false,
+  isOffline: false,
   lastSyncedAt: null,
   toast: null,
 
@@ -111,7 +113,26 @@ export const useYatraStore = create<YatraState>((set, get) => ({
         );
       }
     } catch (e: any) {
-      set({ loading: false, error: e.message || "Failed to load journey." });
+      // Offline Shield: fall back to the last confirmed snapshot with its timestamp.
+      if (typeof window !== "undefined") {
+        try {
+          const raw = localStorage.getItem(CACHE_KEY);
+          if (raw) {
+            const parsed = JSON.parse(raw);
+            set({
+              journey: parsed.journey,
+              assessment: parsed.assessment,
+              lastSyncedAt: parsed.savedAt,
+              offlineCached: true,
+              isOffline: true,
+              loading: false,
+              error: "OFFLINE / CACHED — showing last confirmed snapshot. Live verification is unavailable.",
+            });
+            return;
+          }
+        } catch { /* ignore corrupt cache */ }
+      }
+      set({ loading: false, isOffline: true, error: e.message || "Failed to load journey." });
     }
   },
 

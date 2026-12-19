@@ -1,0 +1,3 @@
+# Optional agent runtime dependency (real Strands Agents SDK with Ollama provider).
+# Kept separate so AWS Lambda bundles stay small and fast.
+strands-agents>=1.0.0

@@ -36,6 +36,7 @@ interface Msg {
   quickReplies?: string[];
   tools?: string[];
   engine?: string;
+  agentEvidence?: any;
   streaming?: boolean;
 }
 
@@ -524,6 +525,7 @@ export default function AssistantPage() {
                       plan: m.plan || null,
                       tools: m.tools_called || [],
                       engine: m.engine,
+                      agentEvidence: m.agent_evidence || null,
                       quickReplies: m.quick_replies || [],
                     }
                   : msg
@@ -828,6 +830,19 @@ export default function AssistantPage() {
                             ))}
                             {m.engine && <span className="ml-auto font-mono text-[9px] opacity-55">{m.engine}</span>}
                           </div>
+                        )}
+                        {m.role === "assistant" && !m.streaming && m.agentEvidence && (
+                          <details className="mt-1.5 rounded-lg border border-[var(--border)] bg-[var(--bg)] p-2 text-[10px] text-mist">
+                            <summary className="cursor-pointer font-bold">Agent evidence panel</summary>
+                            <div className="mt-1.5 space-y-0.5">
+                              <div>Agent mode: <span className="font-mono">{m.agentEvidence.agent_mode}</span></div>
+                              <div>Provider/model: <span className="font-mono">{m.agentEvidence.provider} · {m.agentEvidence.model}</span></div>
+                              <div>Tools executed: <span className="font-mono">{(m.agentEvidence.tools_executed || []).join(", ") || "none"}</span></div>
+                              <div>Data freshness: <span className="font-mono">{m.agentEvidence.data_freshness || "n/a"}</span></div>
+                              {m.agentEvidence.recommendation_explanation && <div>Why: {m.agentEvidence.recommendation_explanation}</div>}
+                              {m.agentEvidence.elapsed_ms != null && <div>Elapsed: <span className="font-mono">{m.agentEvidence.elapsed_ms} ms</span></div>}
+                            </div>
+                          </details>
                         )}
                       </div>
                     )}

@@ -1,0 +1,9 @@
+{
+  "name": "YatraIQ — Winter Journey Rescue",
+  "short_name": "YatraIQ",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#0B1220",
+  "theme_color": "#0B1220",
+  "description": "Know whether you can still make your connection, when to switch, and what alternatives remain."
+}

@@ -892,6 +892,19 @@ def compute_ripple_impact(
         if recovery_best
         else journey.legs[-1].scheduled_arrival
     )
+    if recovery_best:
+        nodes.append({
+            "id": f"recovery-{recovery_best['id']}",
+            "type": "recovery",
+            "label": f"Recovery: {recovery_best['title']}",
+            "scheduled": recovery_best["arrival"],
+            "impact": "PROPOSED_RECOVERY",
+        })
+        edges.append({
+            "from": journey.legs[-1].id,
+            "to": f"recovery-{recovery_best['id']}",
+            "relation": "RECOVERY_OPTION",
+        })
     deadline_checks = evaluate_deadlines(final_arr, journey.commitments)
     for d in deadline_checks:
         nodes.append({
@@ -904,7 +917,7 @@ def compute_ripple_impact(
             "margin_minutes": d["margin_minutes"],
         })
         dep_leg = next((c.depends_on_leg_id for c in journey.commitments if c.id == d["id"]), None)
-        edges.append({"from": dep_leg or journey.legs[-1].id, "to": d["id"], "relation": "DEADLINE"})
+        edges.append({"from": dep_leg or (f"recovery-{recovery_best['id']}" if recovery_best else journey.legs[-1].id), "to": d["id"], "relation": "DEADLINE"})
 
     return {
         "nodes": nodes,
@@ -1110,8 +1123,17 @@ def generate_alerts(
     ww = assessment["waitwise"]
     st = assessment["signal_trust"]
     decay = assessment["option_decay"]
+    decision_window = ww.get("decision_window_minutes")
 
-    def add(kind: str, severity: str, title: str, message: str) -> None:
+    def add(
+        kind: str,
+        severity: str,
+        title: str,
+        message: str,
+        what_changed: str = "",
+        why_it_matters: str = "",
+        verify: str = "",
+    ) -> None:
         dedup_seed = f"{journey.id}|rev{journey.revision}|{kind}|{conn['status'] if conn else 'NA'}"
         dedup_key = hashlib.sha256(dedup_seed.encode("utf-8")).hexdigest()[:16]
         alerts.append({
@@ -1122,6 +1144,10 @@ def generate_alerts(
             "severity": severity,
             "title": title,
             "message": message,
+            "what_changed": what_changed or message,
+            "why_it_matters": why_it_matters or "This change can alter your connection feasibility or recovery window.",
+            "verify": verify or "Confirm the latest status on the official station/airline display.",
+            "decision_window_minutes": decision_window,
         })
 
     if conn and previous_status and previous_status != conn["status"]:
@@ -1131,6 +1157,9 @@ def generate_alerts(
                 "CRITICAL",
                 "Connection Became Infeasible",
                 f"Status moved {previous_status} → {conn['status']} (best slack {conn['best_slack_minutes']:.0f} min).",
+                what_changed=f"Connection status moved {previous_status} → {conn['status']}.",
+                why_it_matters="You can no longer rely on the original connection under stated bounds.",
+                verify="Check the official platform/gate and confirm your backup availability now.",
             )
         elif conn["status"] == FeasibilityStatus.FEASIBLE.value:
             add(
@@ -1138,6 +1167,9 @@ def generate_alerts(
                 "INFO",
                 "Connection Feasibility Improved",
                 f"Status improved {previous_status} → {conn['status']}.",
+                what_changed=f"Connection status improved {previous_status} → {conn['status']}.",
+                why_it_matters="Staying on the original journey is safer under stated bounds.",
+                verify="Still confirm your platform/gate before boarding.",
             )
     elif conn and conn["status"] == FeasibilityStatus.INFEASIBLE.value:
         add(
@@ -1145,6 +1177,9 @@ def generate_alerts(
             "CRITICAL",
             "Missed Connection Risk",
             ww["headline"],
+            what_changed="Current bounds show the connection is infeasible.",
+            why_it_matters="Waiting removes recovery options.",
+            verify="Verify the next alternative at the official booking counter.",
         )
 
     if decay.get("first_cost_jump"):
@@ -1154,6 +1189,9 @@ def generate_alerts(
             "WARNING",
             f"Option Decay Alert (+{j['at_offset_minutes']}m)",
             f"Waiting {j['at_offset_minutes']} min adds ~{j['extra_cost']:.0f} {j['currency']} as cheapest alternative expires.",
+            what_changed=f"Cheapest remaining alternative expires around +{j['at_offset_minutes']} min.",
+            why_it_matters=f"Waiting adds about {j['extra_cost']:.0f} {j['currency']} or removes the low-cost recovery option.",
+            verify="Check seat availability for the cheapest backup before the Last Safe Switch time.",
         )
 
     if st.get("conflict_detected"):
@@ -1162,6 +1200,9 @@ def generate_alerts(
             "WARNING",
             "Conflicting ETA Observations",
             f"Confirmed sources disagree by {st['conflict_spread_minutes']:.0f} min. Using conservative bounds.",
+            what_changed=f"Confirmed sources disagree by {st['conflict_spread_minutes']:.0f} min.",
+            why_it_matters="Your arrival window is wide, so the safe action stays uncertain.",
+            verify="Confirm the live ETA on the official display or upload a fresh announcement.",
         )
 
     if st.get("stale_source_count", 0) > 0 and st.get("fresh_source_count", 0) == 0:
@@ -1170,6 +1211,32 @@ def generate_alerts(
             "WARNING",
             "Stale Source Warning",
             "All confirmed observations are older than 30 minutes. Please re-verify.",
+            what_changed="No fresh confirmed observation exists for the arriving leg.",
+            why_it_matters="Old data can hide a new delay or platform change.",
+            verify="Upload or type the latest station announcement in Smart Capture.",
+        )
+
+    st_eff = (st.get("effective_status") or "").upper()
+    if st_eff == "CANCELLED":
+        add(
+            "CANCELLATION_REPORTED",
+            "CRITICAL",
+            "Cancellation Reported",
+            "A confirmed observation reports the arriving service as CANCELLED.",
+            what_changed="Confirmed cancellation observation received.",
+            why_it_matters="The original connection cannot be used.",
+            verify="Confirm cancellation and re-accommodation at the official carrier counter.",
+        )
+
+    if ww.get("decision_window_minutes") is not None and 0 <= ww["decision_window_minutes"] <= 20:
+        add(
+            "EXPIRING_ALTERNATIVE",
+            "WARNING",
+            "Recovery Option Expires Soon",
+            f"Best backup Last Safe Switch is in {ww['decision_window_minutes']:.0f} min.",
+            what_changed=f"Best backup expires in about {ww['decision_window_minutes']:.0f} min.",
+            why_it_matters="Waiting past this point removes your main safety net.",
+            verify="Verify availability for the top backup now.",
         )
 
     hard_breaches = [
@@ -1182,9 +1249,397 @@ def generate_alerts(
             "CRITICAL",
             "Hard Deadline Threatened",
             f"Affected commitment: {hard_breaches[0]['title']}.",
+            what_changed=f"Hard deadline breached: {hard_breaches[0]['title']}.",
+            why_it_matters=f"Estimated cost at risk: {hard_breaches[0].get('cost_at_risk', 0)} {hard_breaches[0].get('currency', journey.currency)}.",
+            verify="Contact the venue/hotel now and consider the fastest feasible alternative.",
         )
 
     return alerts
+
+
+# ---------------------------------------------------------------------------
+# 13b. Regret Analysis — counterfactual waiting comparison
+# ---------------------------------------------------------------------------
+
+def compute_regret_analysis(
+    journey: Journey,
+    base_assessment: dict[str, Any],
+    wait_assessments: dict[int, dict[str, Any]],
+) -> dict[str, Any]:
+    """Compare switch now vs wait 15/30 vs continue original using engine outputs."""
+    decay = base_assessment["option_decay"]
+    decay_by_offset = {p["offset_minutes"]: p for p in decay["points"]}
+    base_recovery = base_assessment["recovery"]
+    conn = base_assessment["connection"]
+    curr = journey.currency
+
+    def arrival_range(recovery: dict[str, Any]) -> Optional[dict[str, str]]:
+        feas = recovery.get("feasible") or []
+        if not feas:
+            return None
+        return {
+            "earliest": min(c["arrival"] for c in feas),
+            "latest": max(c["arrival"] for c in feas),
+        }
+
+    def deadline_consequence(recovery: dict[str, Any]) -> str:
+        best = recovery.get("best_candidate")
+        if not best:
+            return "No feasible alternative can protect downstream deadlines."
+        breached = [d for d in best.get("deadline_checks", []) if d["impact"] in {"HARD_DEADLINE_BREACHED", "SOFT_DEADLINE_AT_RISK"}]
+        if breached:
+            return f"Best option still risks: {', '.join(d['title'] for d in breached)}."
+        return "Best option keeps all listed downstream commitments on time."
+
+    def action_from_recovery(action_id: str, label: str, wait: int, rec: dict[str, Any], point: Optional[dict[str, Any]]) -> dict[str, Any]:
+        feas = rec.get("feasible") or []
+        best = rec.get("best_candidate")
+        lss_values = [c["minutes_to_last_safe_switch"] for c in feas]
+        latest_safe = max(lss_values) if lss_values else None
+        first_expiry = min([v for v in lss_values if v >= 0], default=None)
+        return {
+            "id": action_id,
+            "label": label,
+            "wait_minutes": wait,
+            "feasible_options": len(feas),
+            "cheapest_cost": min((c["estimated_cost"] for c in feas), default=None),
+            "best_option": best["title"] if best else None,
+            "arrival_range": arrival_range(rec),
+            "deadline_consequence": deadline_consequence(rec),
+            "information_uncertainty": base_assessment["signal_trust"]["trust_label"],
+            "recovery_flexibility": len(feas),
+            "latest_decision_minutes": round(latest_safe, 1) if latest_safe is not None else None,
+            "first_option_expiry_minutes": round(first_expiry, 1) if first_expiry is not None else None,
+            "currency": curr,
+            "estimated_bound": True,
+        }
+
+    actions: list[dict[str, Any]] = []
+    actions.append(action_from_recovery("switch_now", "Switch now", 0, base_recovery, decay_by_offset.get(0)))
+    for wait in (15, 30):
+        wa = wait_assessments.get(wait)
+        if wa:
+            actions.append(action_from_recovery(f"wait_{wait}", f"Wait {wait} minutes", wait, wa["recovery"], decay_by_offset.get(wait)))
+
+    continue_deadlines = base_assessment.get("ripple", {}).get("commitments", [])
+    continue_breached = [d for d in continue_deadlines if d["impact"] in {"HARD_DEADLINE_BREACHED", "SOFT_DEADLINE_AT_RISK"}]
+    continuation_flexibility = 1 if conn["status"] != FeasibilityStatus.INFEASIBLE.value else 0
+    actions.append({
+        "id": "continue_original",
+        "label": "Continue original journey",
+        "wait_minutes": 0,
+        "feasible_options": continuation_flexibility,
+        "cheapest_cost": round(sum(l.estimated_cost for l in journey.legs), 2),
+        "best_option": "Original journey" if continuation_flexibility else None,
+        "arrival_range": {
+            "earliest": conn["earliest_arrival"],
+            "latest": conn["latest_arrival"],
+        } if conn.get("earliest_arrival") else None,
+        "deadline_consequence": (
+            f"Original journey risks: {', '.join(d['title'] for d in continue_breached)}."
+            if continue_breached
+            else "Original journey keeps listed commitments on time."
+        ),
+        "information_uncertainty": base_assessment["signal_trust"]["trust_label"],
+        "recovery_flexibility": continuation_flexibility,
+        "latest_decision_minutes": base_assessment["waitwise"].get("decision_window_minutes"),
+        "first_option_expiry_minutes": None,
+        "currency": curr,
+        "estimated_bound": True,
+    })
+
+    # Build an evidence-based conclusion
+    conclusion = "Switching now and waiting look similar under current assumptions."
+    now_action = actions[0]
+    wait15 = next((a for a in actions if a["id"] == "wait_15"), None)
+    wait30 = next((a for a in actions if a["id"] == "wait_30"), None)
+    if decay.get("first_cost_jump"):
+        j = decay["first_cost_jump"]
+        conclusion = f"Waiting {j['at_offset_minutes']} minutes may eliminate a lower-cost recovery option and add about {j['extra_cost']:.0f} {curr}."
+    elif now_action["feasible_options"] > 0 and wait15 and wait15["feasible_options"] < now_action["feasible_options"]:
+        lost = now_action["feasible_options"] - wait15["feasible_options"]
+        conclusion = f"Waiting another 15 minutes may eliminate {lost} feasible recovery option(s)."
+    elif now_action["feasible_options"] == 0 and now_action["best_option"] is None:
+        conclusion = "No feasible recovery option currently remains; seek official assistance now."
+    elif wait30 and now_action["feasible_options"] > 0 and wait30["feasible_options"] == 0:
+        conclusion = "Waiting 30 minutes may remove all feasible recovery options."
+
+    wait_curve = [
+        {
+            "offset_minutes": p["offset_minutes"],
+            "feasible_options": p["remaining_count"],
+            "cheapest_cost": p["cheapest_remaining_cost"],
+            "extra_cost": p["extra_cost_if_waiting"],
+            "best_option": p["best_remaining_title"],
+            "deadline_safe": p["deadline_safe"],
+        }
+        for p in decay["points"]
+    ]
+
+    return {
+        "label": "COUNTERFACTUAL_ENGINE_ESTIMATE (not an observed outcome)",
+        "conclusion": conclusion,
+        "actions": actions,
+        "wait_curve": wait_curve,
+        "currency": curr,
+    }
+
+
+# ---------------------------------------------------------------------------
+# 13c. Change Watch — material change detection with evidence timestamps
+# ---------------------------------------------------------------------------
+
+def _change_snapshot(assessment: dict[str, Any]) -> dict[str, Any]:
+    conn = assessment["connection"]
+    sig = assessment["signal_trust"]
+    rec = assessment["recovery"]
+    best = rec.get("best_candidate")
+    return {
+        "connection_status": conn["status"],
+        "best_slack_minutes": conn["best_slack_minutes"],
+        "worst_slack_minutes": conn["worst_slack_minutes"],
+        "effective_platform_or_gate": sig.get("effective_platform_or_gate"),
+        "effective_status": sig.get("effective_status"),
+        "trust_label": sig.get("trust_label"),
+        "feasible_count": rec["feasible_count"],
+        "best_candidate_id": best["id"] if best else None,
+        "action": assessment["waitwise"]["action"],
+    }
+
+
+def compute_change_watch(
+    journey: Journey,
+    observations: list[Observation],
+    assessment: dict[str, Any],
+    previous_assessment: Optional[dict[str, Any]] = None,
+) -> dict[str, Any]:
+    """Summarize what materially changed since the previous evaluation."""
+    snap = _change_snapshot(assessment)
+    prev_snap = _change_snapshot(previous_assessment) if previous_assessment else None
+    changes: list[dict[str, Any]] = []
+    decision_window = assessment["waitwise"].get("decision_window_minutes")
+
+    def push(kind: str, severity: str, what: str, why: str, verify: str, **extra: Any) -> None:
+        changes.append({
+            "kind": kind,
+            "severity": severity,
+            "what_changed": what,
+            "why_it_matters": why,
+            "verify": verify,
+            "decision_window_minutes": decision_window,
+            "evidence_timestamps": [e["observed_at"] for e in assessment["signal_trust"]["evidence"]][-3:],
+            **extra,
+        })
+
+    if prev_snap:
+        if prev_snap["connection_status"] != snap["connection_status"]:
+            push(
+                "STATUS_CHANGE",
+                "CRITICAL" if snap["connection_status"] == FeasibilityStatus.INFEASIBLE.value else "WARNING",
+                f"Connection status changed {prev_snap['connection_status']} → {snap['connection_status']}.",
+                "Your recommended action depends on connection feasibility.",
+                "Confirm the latest platform/ETA and review the new recommendation.",
+                previous=prev_snap["connection_status"],
+                current=snap["connection_status"],
+            )
+        if snap["best_slack_minutes"] < prev_snap["best_slack_minutes"] - 5:
+            push(
+                "DELAY_INCREASED",
+                "WARNING",
+                f"Best-case slack dropped from {prev_snap['best_slack_minutes']:.0f} to {snap['best_slack_minutes']:.0f} min.",
+                "Less slack means fewer recovery options survive while you wait.",
+                "Check whether a fresh delay is confirmed on the official display.",
+            )
+        if snap["effective_platform_or_gate"] and snap["effective_platform_or_gate"] != prev_snap["effective_platform_or_gate"]:
+            push(
+                "PLATFORM_CHANGE",
+                "WARNING",
+                f"Platform/gate changed {prev_snap['effective_platform_or_gate']} → {snap['effective_platform_or_gate']}.",
+                "A platform or gate change adds transfer time and can break a tight connection.",
+                "Walk to the new platform/gate and confirm it on the station board.",
+            )
+        if snap["feasible_count"] < prev_snap["feasible_count"]:
+            push(
+                "OPTIONS_LOST",
+                "WARNING",
+                f"Feasible recovery options dropped {prev_snap['feasible_count']} → {snap['feasible_count']}.",
+                "Recovery flexibility is shrinking as time passes.",
+                "Check the Last Safe Switch for remaining options now.",
+            )
+        if prev_snap["action"] != snap["action"]:
+            push(
+                "ACTION_CHANGE",
+                "WARNING",
+                f"Recommended action changed {prev_snap['action']} → {snap['action']}.",
+                "The engine now advises a different next step.",
+                "Read the updated recommendation and verify the underlying evidence.",
+            )
+        if snap["effective_status"] == "CANCELLED" and prev_snap.get("effective_status") != "CANCELLED":
+            push(
+                "CANCELLATION",
+                "CRITICAL",
+                "Cancellation reported in confirmed observations.",
+                "A cancelled service cannot complete the planned journey.",
+                "Confirm re-accommodation at the official carrier counter.",
+            )
+
+    # Standing risks are included even on first evaluation
+    sig = assessment["signal_trust"]
+    if sig.get("conflict_detected") and not any(c["kind"] == "CONFLICTING_SIGNALS" for c in changes):
+        push(
+            "CONFLICTING_SIGNALS",
+            "WARNING",
+            f"Confirmed sources disagree by {sig['conflict_spread_minutes']:.0f} min.",
+            "A wide arrival envelope keeps the decision uncertain.",
+            "Upload or type a fresh official announcement in Smart Capture.",
+        )
+    if sig.get("stale_source_count", 0) > 0 and sig.get("fresh_source_count", 0) == 0:
+        push(
+            "STALE_INFORMATION",
+            "WARNING",
+            "All confirmed observations are stale (>30 min).",
+            "Stale data can hide new delays or platform changes.",
+            "Re-verify the live status from an official display.",
+        )
+    best = assessment["recovery"].get("best_candidate")
+    if best and 0 <= best["minutes_to_last_safe_switch"] <= 20:
+        push(
+            "EXPIRING_ALTERNATIVE",
+            "WARNING",
+            f"Best backup ({best['title']}) expires in {best['minutes_to_last_safe_switch']:.0f} min.",
+            "Waiting past the Last Safe Switch removes your main backup.",
+            "Verify availability for this backup now.",
+        )
+    if assessment.get("weather", {}).get("data_mode") == DataMode.LIVE.value:
+        exp = assessment["weather"].get("exposure_score", 0)
+        if exp >= 65:
+            push(
+                "WEATHER_EXPOSURE",
+                "WARNING",
+                f"Live weather exposure is HIGH ({exp}/100).",
+                "Weather exposure can widen delays and hit several alternatives on the same corridor.",
+                "Check the official weather and travel advisory before departure.",
+            )
+    for c in assessment.get("ripple", {}).get("commitments", []):
+        if c["impact"] == "HARD_DEADLINE_BREACHED":
+            push(
+                "DEADLINE_RISK",
+                "CRITICAL",
+                f"Hard deadline threatened: {c['title']}.",
+                f"Estimated cost at risk: {c.get('cost_at_risk', 0)} {c.get('currency', journey.currency)}.",
+                "Contact the venue/hotel and consider the fastest feasible recovery.",
+            )
+
+    return {
+        "computed_at": datetime.now(timezone.utc).isoformat(),
+        "mode": "USER_TRIGGERED_OR_SCHEDULED_RECALCULATION",
+        "note": "Change Watch runs when an assessment or observation is submitted. It does not claim continuous background monitoring unless a scheduler runs.",
+        "has_material_change": bool(changes),
+        "changes": changes,
+        "snapshot": snap,
+        "previous_snapshot": prev_snap,
+        "observation_count": len(observations),
+    }
+
+
+# ---------------------------------------------------------------------------
+# 13d. RescueKit — passenger-constraint aware assistance
+# ---------------------------------------------------------------------------
+
+def build_rescue_kit(
+    journey: Journey,
+    recovery: dict[str, Any],
+    ripple: dict[str, Any],
+) -> dict[str, Any]:
+    acc = journey.preferences.accessibility
+    tags: list[str] = []
+    if acc.limited_mobility or acc.step_free_required:
+        tags.append("mobility_limited")
+    if acc.heavy_luggage:
+        tags.append("heavy_luggage")
+    if acc.traveling_with_children:
+        tags.append("children")
+    if journey.legs and journey.legs[0].mode == TransportMode.TRAIN:
+        tags.append("rail")
+    if journey.legs and any(l.mode == TransportMode.FLIGHT for l in journey.legs):
+        tags.append("air")
+
+    actions: list[dict[str, Any]] = [
+        {
+            "id": "official-rail-help",
+            "title": "Contact official railway assistance (RailMadad / 139)",
+            "detail": "Use the official RailMadad portal or call Indian Railways helpline 139 for verified assistance and re-accommodation.",
+            "link": "https://railmadad.indianrailways.gov.in",
+            "link_label": "Open RailMadad",
+            "applies_when": "rail",
+        },
+        {
+            "id": "official-irctc",
+            "title": "Review official booking, refund and rescheduling rules",
+            "detail": "Check cancellation, refund and rescheduling rules only on IRCTC or the official airline source. YatraIQ cannot book tickets or obtain refunds.",
+            "link": "https://www.irctc.co.in",
+            "link_label": "Open IRCTC",
+            "applies_when": "rail",
+        },
+        {
+            "id": "verify-platform",
+            "title": "Verify platform or gate at the station/airport",
+            "detail": "Confirm the latest platform/gate on the official display or with station staff before moving.",
+            "link": None,
+            "link_label": None,
+            "applies_when": "always",
+        },
+        {
+            "id": "verify-alternative",
+            "title": "Check availability for the top alternative",
+            "detail": (
+                f"Confirm seat availability for {recovery['best_candidate']['title']} with the official carrier before cancelling anything."
+                if recovery.get("best_candidate")
+                else "Ask the official helpdesk for the next available alternative that meets your constraints."
+            ),
+            "link": None,
+            "link_label": None,
+            "applies_when": "always",
+        },
+        {
+            "id": "transfer-accessibility",
+            "title": "Plan an accessible transfer",
+            "detail": "Request wheelchair, porter or step-free assistance from official station/airport staff if mobility support is needed.",
+            "link": None,
+            "link_label": None,
+            "applies_when": "mobility_limited",
+        },
+        {
+            "id": "family-update",
+            "title": "Prepare a family update (not sent automatically)",
+            "detail": "Open YatraSaathi to draft a message with your current status and estimated arrival range. Review it before sharing.",
+            "link": None,
+            "link_label": None,
+            "applies_when": "always",
+        },
+        {
+            "id": "documents",
+            "title": "Keep tickets and ID handy (also saved offline)",
+            "detail": "Keep your ticket/PNR and photo ID accessible, and save the offline snapshot in My Trips before connectivity drops.",
+            "link": None,
+            "link_label": None,
+            "applies_when": "always",
+        },
+    ]
+    relevant = [
+        a for a in actions
+        if a["applies_when"] == "always" or a["applies_when"] in tags
+    ]
+    return {
+        "label": "READ_ONLY_PASSENGER_GUIDANCE (does not guarantee safety, booking, or refunds)",
+        "passenger_tags": tags,
+        "actions": relevant,
+        "deadline_warnings": [
+            f"{c['title']}: {c['impact']} (margin {c['margin_minutes']} min)"
+            for c in ripple.get("commitments", [])
+            if c["impact"] != "ON_TIME"
+        ],
+    }
 
 
 # ---------------------------------------------------------------------------
@@ -1197,6 +1652,7 @@ def evaluate_journey(
     weather_snapshot: Optional[dict[str, Any]] = None,
     simulation: Optional[SimulationRequest] = None,
     previous_status: Optional[str] = None,
+    previous_assessment: Optional[dict[str, Any]] = None,
 ) -> dict[str, Any]:
     """Run the entire canonical decision pipeline on a journey."""
     t0 = time.perf_counter()
@@ -1321,6 +1777,31 @@ def evaluate_journey(
         "note": "Weather exposure is kept separate from confirmed operational delays.",
     }
 
+    regret = None
+    if simulation is None:
+        wait_map: dict[int, dict[str, Any]] = {}
+        for wait in (15, 30):
+            wait_map[wait] = evaluate_journey(j, observations, simulation=SimulationRequest(wait_minutes=wait))
+        base_for_regret = {
+            "connection": conn,
+            "signal_trust": sig_clean,
+            "waitwise": waitwise,
+            "recovery": recovery,
+            "option_decay": decay,
+            "ripple": ripple,
+        }
+        regret = compute_regret_analysis(j, base_for_regret, wait_map)
+    rescue_kit = build_rescue_kit(j, recovery, ripple)
+    change_watch = compute_change_watch(j, observations, {
+        "connection": conn,
+        "signal_trust": sig_clean,
+        "waitwise": waitwise,
+        "recovery": recovery,
+        "option_decay": decay,
+        "ripple": ripple,
+        "weather": weather_snapshot or {},
+    }, previous_assessment) if simulation is None else None
+
     latency_ms = round((time.perf_counter() - t0) * 1000, 2)
 
     result = {
@@ -1340,6 +1821,9 @@ def evaluate_journey(
         "ripple": ripple,
         "plan_ladder": plan_ladder,
         "smart_data_requests": smart_requests,
+        "regret": regret,
+        "change_watch": change_watch,
+        "rescue_kit": rescue_kit,
         "weather": weather_summary,
         "latency_ms": latency_ms,
         "what_changed": (
@@ -1352,6 +1836,7 @@ def evaluate_journey(
         result["alerts"] = generate_alerts(j, result, previous_status=previous_status)
     else:
         result["alerts"] = []
+    result["strands_agent"] = None
 
     return result
 

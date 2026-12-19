@@ -17,6 +17,7 @@ import { useYatraStore } from "@/lib/store";
 import { DataModeChip, SectionCard, StatusBadge } from "@/components/Badges";
 import { PageIntro, Reveal } from "@/components/ui/Premium";
 import { RouteVisualizer } from "@/components/RouteVisualizer";
+import { RippleGraph } from "@/components/RippleGraph";
 
 export default function CommandCentrePage() {
   const { journey, assessment, alerts, loading, refreshActive, setToast } = useYatraStore();
@@ -28,6 +29,10 @@ export default function CommandCentrePage() {
 
   const handleInjectConflict = async () => {
     if (!journey) return;
+    if (typeof navigator !== "undefined" && !navigator.onLine) {
+      setToast("You are offline. Connect to inject a demo conflict.", "warn");
+      return;
+    }
     setInjecting(true);
     try {
       await api.injectConflictDemo(journey.id);
@@ -200,6 +205,35 @@ export default function CommandCentrePage() {
       {/* Animated Multimodal Route */}
       <RouteVisualizer legs={journey.legs} connectionStatus={conn.status} />
 
+      {/* Change Watch — material changes since the previous evaluation */}
+      {assessment.change_watch && (
+        <SectionCard
+          title="Change Watch"
+          subtitle={assessment.change_watch.note}
+          right={<StatusBadge status={assessment.change_watch.has_material_change ? "MATERIAL_CHANGE" : "NO_MATERIAL_CHANGE"} />}
+        >
+          {assessment.change_watch.changes.length === 0 ? (
+            <p className="text-xs text-mist">No material change detected since the previous evaluation.</p>
+          ) : (
+            <div className="grid gap-2.5 md:grid-cols-2">
+              {assessment.change_watch.changes.map((c, i) => (
+                <div key={`${c.kind}-${i}`} className="rounded-xl border border-[var(--border)] bg-[var(--bg)] p-3 text-xs">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-bold">{c.what_changed}</span>
+                    <StatusBadge status={c.severity} />
+                  </div>
+                  <p className="mt-1 text-[11px] text-mist">{c.why_it_matters}</p>
+                  <p className="mt-1 text-[10px] text-mist/80">Verify: {c.verify}</p>
+                  <p className="mt-1 font-mono text-[10px] text-amberwarn">
+                    Estimated decision time remaining: {c.decision_window_minutes != null ? `${c.decision_window_minutes} min` : "n/a"}
+                  </p>
+                </div>
+              ))}
+            </div>
+          )}
+        </SectionCard>
+      )}
+
       {/* Lower grid: Material Alerts, Downstream Ripple, Smart Data Requests */}
       <div className="grid gap-4 lg:grid-cols-3">
         <SectionCard title="Material Alerts" subtitle="Deduplicated AlertBrain stream">
@@ -217,13 +251,32 @@ export default function CommandCentrePage() {
                     <StatusBadge status={a.severity} />
                   </div>
                   <p className="mt-1 text-[11px] text-slate-600 dark:text-mist/85">{a.message}</p>
+                  {a.what_changed && (
+                    <p className="mt-1 text-[10px] text-slate-500 dark:text-mist/75">Changed: {a.what_changed}</p>
+                  )}
+                  {a.why_it_matters && (
+                    <p className="mt-0.5 text-[10px] text-slate-500 dark:text-mist/75">Why it matters: {a.why_it_matters}</p>
+                  )}
+                  {a.verify && (
+                    <p className="mt-0.5 text-[10px] text-slate-500 dark:text-mist/75">Verify: {a.verify}</p>
+                  )}
+                  {a.decision_window_minutes != null && (
+                    <p className="mt-0.5 text-[10px] font-mono text-amberwarn">Estimated decision window: {a.decision_window_minutes} min</p>
+                  )}
                 </div>
               ))}
             </div>
           )}
         </SectionCard>
 
-        <SectionCard title="Downstream Impact (RippleSim)" subtitle="Deadlines & commitments linked to this journey">
+        <SectionCard title="Downstream Impact (JourneyGraph)" subtitle="Real nodes and edges from the canonical engine">
+          <RippleGraph ripple={assessment.ripple} />
+          <p className="mb-2 mt-3 text-[11px] text-mist">
+            Original arrival: {formatLocalTime(assessment.ripple.recovery_comparison.original_final_arrival)}
+            {assessment.ripple.recovery_comparison.proposed_title
+              ? ` · With ${assessment.ripple.recovery_comparison.proposed_title}: ${formatLocalTime(assessment.ripple.recovery_comparison.proposed_recovery_arrival)}`
+              : " · No recovery option selected"}
+          </p>
           <div className="space-y-2.5">
             {assessment.ripple.commitments.map((c) => (
               <div key={c.id} className="rounded-xl border border-[var(--border)] bg-[var(--bg)] p-3">

@@ -212,12 +212,35 @@ export default function TripsPage() {
           ) : (
             <div className="space-y-3 text-xs">
               <div className="rounded-xl border border-glacier/40 bg-glacier/10 p-3 font-mono text-[11px] break-all">
-                Token: {shareLink.token}
+                {typeof window !== "undefined" ? `${window.location.origin}/shared/${shareLink.token}` : `/shared/${shareLink.token}`}
                 <div className="mt-1 text-mist">Expires: {shareLink.expires_at}</div>
               </div>
-              <button onClick={revokeShare} className="rounded-lg border border-coralrisk/50 bg-coralrisk/15 px-3 py-1.5 font-bold text-coralrisk">
-                Revoke Link Immediately
-              </button>
+              <div className="flex flex-wrap gap-2">
+                <a
+                  href={`/shared/${shareLink.token}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="rounded-lg bg-glacier px-3 py-1.5 font-bold text-navy hover:brightness-110"
+                >
+                  Open Shared Page
+                </a>
+                <button
+                  onClick={async () => {
+                    try {
+                      await navigator.clipboard.writeText(`${window.location.origin}/shared/${shareLink.token}`);
+                      setToast("Share link copied.", "success");
+                    } catch {
+                      setToast("Copy failed — select the link text manually.", "warn");
+                    }
+                  }}
+                  className="rounded-lg border border-[var(--border)] px-3 py-1.5 font-bold hover:bg-white/5"
+                >
+                  Copy Link
+                </button>
+                <button onClick={revokeShare} className="rounded-lg border border-coralrisk/50 bg-coralrisk/15 px-3 py-1.5 font-bold text-coralrisk">
+                  Revoke Link Immediately
+                </button>
+              </div>
             </div>
           )}
         </SectionCard>

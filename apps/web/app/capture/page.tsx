@@ -3,6 +3,7 @@
 import React, { useEffect, useState } from "react";
 import { Camera, CheckCircle2, FileText, UploadCloud } from "lucide-react";
 import { API_BASE, api } from "@/lib/api";
+import { browserOcr } from "@/lib/browserOcr";
 import { useYatraStore } from "@/lib/store";
 import { DataModeChip, SectionCard, StatusBadge } from "@/components/Badges";
 import { PageIntro, Reveal } from "@/components/ui/Premium";
@@ -14,6 +15,9 @@ export default function SmartCapturePage() {
   const [parsed, setParsed] = useState<any>(null);
   const [previewUrl, setPreviewUrl] = useState<string | null>(`${API_BASE}/api/fixtures/sample-image/train`);
   const [submitting, setSubmitting] = useState(false);
+  const [ocrBusy, setOcrBusy] = useState(false);
+  const [ocrProgress, setOcrProgress] = useState(0);
+  const [ocrEngineUsed, setOcrEngineUsed] = useState<string | null>(null);
 
   // Confirmation form state
   const [serviceId, setServiceId] = useState("");
@@ -50,22 +54,53 @@ export default function SmartCapturePage() {
   const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
+    if (typeof navigator !== "undefined" && !navigator.onLine) {
+      setToast("You are offline. Live OCR needs a connection — use the saved offline checklist.", "warn");
+      return;
+    }
     setPreviewUrl(URL.createObjectURL(file));
+    setOcrBusy(true);
+    setOcrProgress(0);
     try {
       const res = await api.ocrExtractImage(file, journey?.id, rawText);
-      if (res.extracted_text) setRawText(res.extracted_text);
-      if (res.parsed) populateFields(res.parsed);
-      setToast(
-        res.ocr_used ? "Tesseract OCR extraction complete." : res.notice || "Using typed announcement fallback.",
-        res.ocr_used ? "success" : "warn"
-      );
+      if (res.ocr_used) {
+        if (res.extracted_text) setRawText(res.extracted_text);
+        if (res.parsed) populateFields(res.parsed);
+        setOcrEngineUsed("server-tesseract");
+        setToast("Server Tesseract OCR extraction complete. Review & confirm.", "success");
+        return;
+      }
+      // Server has no Tesseract binary (hosted runtime): run genuine in-browser OCR.
+      setToast("Server OCR unavailable — running in-browser OCR (tesseract.js)…", "info");
+      try {
+        const text = await browserOcr(file, setOcrProgress);
+        if (!text.trim()) {
+          setToast("OCR found no readable text. Please type the announcement or retake the photo.", "warn");
+          setOcrEngineUsed("browser-tesseract-js-empty");
+          return;
+        }
+        setRawText(text);
+        setOcrEngineUsed("browser-tesseract-js");
+        const parsed = await api.ocrParseText(text, journey?.id);
+        populateFields(parsed);
+        setToast(`In-browser OCR extracted ${text.length} characters. Review fields & confirm.`, "success");
+      } catch (browserErr: any) {
+        setOcrEngineUsed("typed-fallback");
+        setToast(browserErr?.message || res.notice || "In-browser OCR failed. Please use typed fallback.", "warn");
+      }
     } catch (err: any) {
       setToast(err.message, "error");
+    } finally {
+      setOcrBusy(false);
     }
   };
 
   const handleConfirmObservation = async () => {
     if (!journey) return;
+    if (typeof navigator !== "undefined" && !navigator.onLine) {
+      setToast("You are offline. Confirmation needs live verification — reconnect first.", "warn");
+      return;
+    }
     setSubmitting(true);
     try {
       const res = await api.addObservation(journey.id, {
@@ -139,9 +174,12 @@ export default function SmartCapturePage() {
 
           <label className="mb-3 flex cursor-pointer items-center justify-center gap-2 rounded-xl border border-dashed border-glacier/50 bg-glacier/5 px-4 py-3 text-xs font-semibold text-glacier hover:bg-glacier/10">
             <UploadCloud className="h-4 w-4" />
-            Upload Announcement / Ticket Image (PNG, JPG, WEBP)
-            <input type="file" accept="image/*" onChange={handleFileUpload} className="hidden" />
+            {ocrBusy ? `Running OCR… ${ocrProgress}%` : "Upload Announcement / Ticket Image (PNG, JPG, WEBP)"}
+            <input type="file" accept="image/*" onChange={handleFileUpload} className="hidden" disabled={ocrBusy} />
           </label>
+          <p className="mb-3 text-[10px] text-slate-500 dark:text-mist/75">
+            OCR engine: {ocrEngineUsed || (ocrStatus?.available ? "server-tesseract" : "tesseract.js in-browser fallback")} · English + Hindi where available. OCR text is untrusted until you confirm it.
+          </p>
 
           <label className="block text-xs font-semibold">
             Announcement Text (OCR output or typed fallback)

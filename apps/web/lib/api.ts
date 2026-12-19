@@ -204,6 +204,10 @@ export const api = {
     }),
   revokeShareLink: (token: string) =>
     request<any>(`/api/share-links/${encodeURIComponent(token)}`, { method: "DELETE" }),
+  getShareLink: (token: string) =>
+    request<any>(`/api/share-links/${encodeURIComponent(token)}`),
+  watchJourney: (id: string) =>
+    request<any>(`/api/journeys/${encodeURIComponent(id)}/watch`, { method: "POST" }),
 };
 
 export function formatLocalTime(iso?: string | null): string {

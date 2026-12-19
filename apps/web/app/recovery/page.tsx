@@ -47,6 +47,10 @@ export default function RecoveryPage() {
 
   const approveCandidate = async (candidateId: string, requiresAck: boolean) => {
     if (!journey) return;
+    if (typeof navigator !== "undefined" && !navigator.onLine) {
+      setToast("You are offline. Plan approval needs live verification — reconnect first.", "warn");
+      return;
+    }
     try {
       await api.approveRecovery(journey.id, {
         candidate_id: candidateId,
@@ -237,6 +241,34 @@ export default function RecoveryPage() {
             );
           })}
         </div>
+      )}
+
+      {/* RescueKit — always available passenger assistance */}
+      {assessment.rescue_kit && (
+        <SectionCard
+          title="RescueKit — Passenger Assistance"
+          subtitle={assessment.rescue_kit.label}
+          right={<StatusBadge status={assessment.rescue_kit.passenger_tags.length ? assessment.rescue_kit.passenger_tags.join(" · ").toUpperCase() : "STANDARD"} />}
+        >
+          {assessment.rescue_kit.deadline_warnings.length > 0 && (
+            <div className="mb-3 rounded-xl border border-amberwarn/40 bg-amberwarn/10 p-3 text-xs text-amberwarn">
+              {assessment.rescue_kit.deadline_warnings.join(" · ")}
+            </div>
+          )}
+          <div className="grid gap-2.5 md:grid-cols-2">
+            {assessment.rescue_kit.actions.map((a) => (
+              <div key={a.id} className="rounded-xl border border-[var(--border)] bg-[var(--bg)] p-3 text-xs">
+                <div className="font-bold">{a.title}</div>
+                <p className="mt-1 text-[11px] text-mist">{a.detail}</p>
+                {a.link && (
+                  <a href={a.link} target="_blank" rel="noopener noreferrer" className="mt-1.5 inline-block text-[11px] font-bold text-electric underline dark:text-frost">
+                    {a.link_label || a.link} →
+                  </a>
+                )}
+              </div>
+            ))}
+          </div>
+        </SectionCard>
       )}
 
       {/* Rejected Alternatives */}

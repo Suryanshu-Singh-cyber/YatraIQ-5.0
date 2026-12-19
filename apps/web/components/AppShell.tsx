@@ -34,6 +34,7 @@ const PRIMARY = [
 ];
 
 const SECONDARY = [
+  { href: "/demo", label: "Guided Demo", icon: Sparkles },
   { href: "/command", label: "Command Centre", icon: LayoutDashboard },
   { href: "/intelligence", label: "Decision IQ", icon: BrainCircuit },
   { href: "/recovery", label: "Recovery", icon: ShieldAlert },
@@ -77,9 +78,12 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     loadJourneys,
     resetDemo,
     offlineCached,
+    lastSyncedAt,
+    refreshActive,
     toast,
     setToast,
   } = useYatraStore();
+  const [browserOffline, setBrowserOffline] = useState(false);
 
   useEffect(() => {
     loadJourneys();
@@ -88,6 +92,24 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     setDark(wantDark);
     document.documentElement.classList.toggle("dark", wantDark);
   }, [loadJourneys]);
+
+  useEffect(() => {
+    if (typeof navigator !== "undefined") setBrowserOffline(!navigator.onLine);
+    const goOnline = () => {
+      setBrowserOffline(false);
+      refreshActive();
+    };
+    const goOffline = () => setBrowserOffline(true);
+    window.addEventListener("online", goOnline);
+    window.addEventListener("offline", goOffline);
+    if ("serviceWorker" in navigator) {
+      navigator.serviceWorker.register("/sw.js").catch(() => {});
+    }
+    return () => {
+      window.removeEventListener("online", goOnline);
+      window.removeEventListener("offline", goOffline);
+    };
+  }, [refreshActive]);
 
   useEffect(() => {
     setDrawerOpen(false);
@@ -219,10 +241,21 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         </div>
       </header>
 
-      {offlineCached && (
+      {(offlineCached || browserOffline) && (
         <div className="mx-auto mt-3 w-full max-w-[1440px] px-4">
-          <div className="rounded-xl border border-amberwarn/40 bg-amberwarn/10 px-4 py-2 text-center text-xs font-semibold text-amberwarn">
-            Offline Shield active — showing your last cached journey snapshot.
+          <div className="flex flex-wrap items-center justify-center gap-3 rounded-xl border border-amberwarn/40 bg-amberwarn/10 px-4 py-2 text-center text-xs font-semibold text-amberwarn">
+            <span>
+              {browserOffline ? "OFFLINE" : "CACHED"} — showing your last confirmed snapshot
+              {lastSyncedAt ? ` (saved ${new Date(lastSyncedAt).toLocaleString()})` : ""}. Cached data is not current.
+            </span>
+            {!browserOffline && (
+              <button
+                onClick={() => refreshActive()}
+                className="rounded-lg border border-amberwarn/50 px-2.5 py-1 text-[11px] font-bold hover:bg-amberwarn/20"
+              >
+                Retry sync
+              </button>
+            )}
           </div>
         </div>
       )}

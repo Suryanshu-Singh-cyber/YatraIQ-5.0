@@ -79,6 +79,7 @@ class Settings:
     aws_region: str = field(default_factory=lambda: os.getenv("AWS_REGION", "ap-south-1"))
     dynamodb_table_name: str = field(default_factory=lambda: os.getenv("DYNAMODB_TABLE_NAME", "YatraIQState"))
     sns_alert_topic_arn: str = field(default_factory=lambda: os.getenv("SNS_ALERT_TOPIC_ARN", ""))
+    dynamodb_endpoint_url: str = field(default_factory=lambda: os.getenv("DYNAMODB_ENDPOINT_URL", "").strip())
     max_upload_mb: int = field(default_factory=lambda: int(os.getenv("MAX_UPLOAD_MB", "5")))
     demo_mode: bool = field(default_factory=lambda: _bool_env("DEMO_MODE", True))
     public_demo_mode: bool = field(default_factory=lambda: _bool_env("PUBLIC_DEMO_MODE", False))

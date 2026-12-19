@@ -34,7 +34,7 @@ export default function LandingPage() {
   const { setActiveJourneyId, setToast } = useYatraStore();
   const [origin, setOrigin] = useState("Delhi");
   const [destination, setDestination] = useState("Lucknow");
-  const [date, setDate] = useState("2026-01-15");
+  const [date, setDate] = useState(() => new Date().toISOString().slice(0, 10));
   const [passengers, setPassengers] = useState(1);
   const [mode, setMode] = useState("train");
   const [budget, setBudget] = useState<string>("");
@@ -110,8 +110,8 @@ export default function LandingPage() {
               transition={{ duration: 0.5, delay: 0.05 }}
               className="font-display text-4xl leading-[1.02] tracking-tight sm:text-6xl"
             >
-              Travel with intelligence,{" "}
-              <span className="text-gradient italic">not guesswork.</span>
+              A delayed train should not ruin your{" "}
+              <span className="text-gradient italic">entire journey.</span>
             </motion.h1>
 
             <motion.p
@@ -120,17 +120,20 @@ export default function LandingPage() {
               transition={{ duration: 0.5, delay: 0.12 }}
               className="max-w-2xl text-sm text-mist sm:text-base"
             >
-              Compare trains, flights, buses and cars with live weather. Build weather-aware itineraries. Recover from delays with confidence. Ask YatraSaathi anything.
+              Know whether you can still make your connection, when to switch, and what alternatives remain. Built for Indian winter rail and flight disruptions.
             </motion.p>
 
             <div className="flex flex-wrap gap-3">
+              <Link href="/demo" className="btn btn-primary px-5 py-3">
+                <Zap className="h-4 w-4" />
+                Launch Winter Rescue Demo
+                <ArrowRight className="h-4 w-4" />
+              </Link>
               <button
                 onClick={() => launchDemo("demo-in-winter-rail", "/command")}
-                className="btn btn-primary px-5 py-3"
+                className="btn btn-outline border-white/20 bg-white/5 text-frostwhite hover:bg-white/10"
               >
-                <Zap className="h-4 w-4" />
-                Launch Winter Rail Demo
-                <ArrowRight className="h-4 w-4" />
+                Open Command Centre
               </button>
               <Link href="/planner" className="btn btn-outline border-white/20 bg-white/5 text-frostwhite hover:bg-white/10">
                 <Sparkles className="h-4 w-4 text-frost" />

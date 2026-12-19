@@ -210,6 +210,20 @@ class LocalDatabase:
             })
         return out
 
+    def get_latest_decision_payload(self, journey_id: str) -> Optional[dict[str, Any]]:
+        """Return the most recent stored full assessment payload for change comparison."""
+        with self._connect() as conn:
+            row = conn.execute(
+                "SELECT payload FROM decisions WHERE journey_id = ? ORDER BY id DESC LIMIT 1",
+                (journey_id,),
+            ).fetchone()
+        if not row:
+            return None
+        try:
+            return json.loads(row["payload"])
+        except Exception:
+            return None
+
     def save_alerts(self, alerts: list[dict[str, Any]]) -> int:
         inserted = 0
         now = datetime.now(timezone.utc).isoformat()

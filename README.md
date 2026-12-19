@@ -1,8 +1,8 @@
-# YatraIQ 5.0
+# YatraIQ 5.1
 
 **Every journey. Every connection. One intelligent travel companion.**
 
-YatraIQ 5.0 is a winter travel recovery and trip-planning platform. It answers one question when fog, snow, or delays hit:
+YatraIQ 5.1 is a winter travel rescue and trip-planning platform. It answers one question when fog, snow, or delays hit:
 
 > "What should I do now, how certain is that recommendation, and what will I lose if I wait?"
 
@@ -13,8 +13,15 @@ Built for **AWS Winter Hacks 2026**.
 - **Winter rail recovery demo** — deterministic synthetic journey from Lucknow to Delhi via Kanpur with a tight connection at risk from winter fog.
 - **Uncertainty-aware connection assessment** — best/worst slack bounds, conflicting-source detection, transfer-time bounds, and a clear `UNCERTAIN` / `LIKELY_FEASIBLE` / `LIKELY_MISSED` state.
 - **OptionDecay and WaitWise** — shows how many recovery options remain if you wait, when the first cost jump happens, and when to wait or switch.
-- **AnnouncementLens OCR** — real Tesseract OCR on announcement images, structured field extraction, user confirmation gate, and journey recalculation.
-- **YatraSaathi assistant** — Sarvam AI chat, speech-to-text (`saaras:v4`), and text-to-speech (`bulbul:v3`) with Hindi, English, and Hinglish support. Deterministic grounded fallback works without an API key.
+- **AnnouncementLens OCR** — real Tesseract OCR on the server when available; on hosted runtimes without Tesseract, the app runs genuine in-browser OCR with `tesseract.js`, then extracts structured fields, requires passenger confirmation, and recalculates the journey (no preloaded answer).
+- **YatraSaathi assistant** — Sarvam AI chat, speech-to-text (`saaras:v4`), and text-to-speech (`bulbul:v3`) with Hindi, English, and Hinglish support. When Sarvam is absent and Ollama runs locally, the real **Strands Agents SDK** (`strands-agents` 1.x + `OllamaModel`) executes bounded read-only engine tools (max 4 calls, 75 s timeout). Deterministic grounded fallback always works.
+- **Regret Analysis** — compares Switch now / Wait 15 min / Wait 30 min / Continue original using engine outputs, with a waiting curve chart.
+- **Change Watch** — compares each evaluation with the previous stored assessment and reports what changed, why it matters, what to verify, and the estimated decision time; alerts are deduplicated with cooldown keys.
+- **Journey Circle** — read-only `/shared/[token]` page with status, arrival range, last update, passenger-approved update, expiry and revocation.
+- **Offline Journey Shield** — service worker caches the app shell; the last confirmed snapshot is shown as OFFLINE/CACHED with its saved time; live actions are disabled offline; reconnect retries sync.
+- **RescueKit** — constraint-aware passenger assistance with official links (RailMadad, IRCTC / helpline 139) and clear disclaimers.
+- **JourneyGraph ripple visualization** — draws real nodes and edges (legs, recovery option, commitments) returned by the engine.
+- **Guided judge demo** — `/demo` 12-step walkthrough with reproducible reset that only affects synthetic demo journeys.
 - **Voice controls** — microphone on the assistant page, global floating microphone button, automatic language detection from STT, and male/female Sarvam voice options.
 - **Trip comparison** — train, flight, bus, and car estimates with live Open-Meteo weather. Date and travellers now change the displayed result and total fare estimate.
 - **Recovery and DecisionTwin** — conditional recovery candidates, what-if simulation, stale-revision approval guard, and resilience stress test.
@@ -43,13 +50,19 @@ All consumers use the same decision engine. There is no duplicate decision logic
 Run from the project root.
 
 ```bash
-# Backend tests — 40 passed at time of writing (37 original + 3 regression tests)
+# Optional local agent SDK (needed on Render and for local Strands execution)
+pip install -r requirements.txt -r requirements-agent.txt
+
+# Backend tests — 53 passed at time of writing
 python -m pytest -q
 
 # Frontend typecheck and production build
 cd apps/web
 npm run typecheck
 npm run build
+
+# Full local AWS verification (validate, build, invoke, start-api, DynamoDB Local, comparison)
+python scripts/verify_aws_local.py --skip-build
 ```
 
 ### AWS SAM local verification
@@ -65,11 +78,11 @@ sam local start-api --env-vars events/local-env.json --port 3001
 # POST http://127.0.0.1:3001/assess  -> 200, engine canonical-v5
 ```
 
-Real local invocation output is saved in `docs/evidence/sam-local.log`.
+Real local invocation output is saved in `docs/evidence/sam-local.log` and structured proof in `docs/evidence/sam-evidence.json`.
 
 - These results are **local SAM execution**, not an AWS cloud deployment.
 - No AWS account credentials were available. No paid AWS resources were created.
-- `AWS_MODE=false` is used for local runs. DynamoDB and SNS return `SKIPPED_LOCAL_MODE`.
+- `AWS_MODE=false` is used for local SAM runs. DynamoDB Local is exercised in a separate local Docker container; SNS stays `SKIPPED_LOCAL_MODE`.
 - Cloud deployment uses `sam deploy --guided` after AWS credentials and budget approval.
 
 ### OCR verification
@@ -173,10 +186,13 @@ Deployment is not complete until actual public URLs are verified from a separate
 
 - Fares, schedules, and tourism costs are estimates or synthetic demo data, not live carrier inventory.
 - The app does not book, cancel, or pay for tickets.
-- CrowdSignal, Change Watch, and Regret Analysis are not implemented.
-- Recipient-only Journey Circle page is not implemented.
-- Cloud AWS deployment (DynamoDB, SNS, EventBridge) is configured but not deployed.
-- Tesseract OCR is English-trained in this environment. Hindi image OCR is not verified.
+- CrowdSignal is deferred and not implemented; no crowd data is claimed.
+- Cloud AWS deployment (DynamoDB, SNS, EventBridge) is configured but not deployed; local SAM and local DynamoDB are verified.
+- Server-side Tesseract is English-trained in this environment; in-browser OCR requests English + Hindi traineddata but Hindi OCR quality is not guaranteed.
+- Hosted Render uses ephemeral `/tmp` SQLite storage; data can reset on redeploy.
+- Hosted Render has no Ollama model, so Strands is active only on local/Ollama runtimes; hosted assistant uses Sarvam AI when `SARVAM_API_KEY` is set, otherwise deterministic fallback.
+- Explicit passenger constraints come from the stored profile; a full profile-to-journey sync UI is limited.
+- Benchmark scenarios are synthetic and self-authored; they do not prove real-world accuracy.
 
 ## Repository docs
 

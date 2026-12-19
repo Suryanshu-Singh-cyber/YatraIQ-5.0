@@ -174,6 +174,49 @@ export default function IntelligencePage() {
         </SectionCard>
       </div>
 
+      {/* Regret Analysis */}
+      {assessment.regret && (
+        <SectionCard
+          title="Regret Analysis — Switch Now vs Wait vs Continue"
+          subtitle={`${assessment.regret.label} · ${assessment.regret.conclusion}`}
+          right={<StatusBadge status="COUNTERFACTUAL_ESTIMATE" />}
+        >
+          <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-4">
+            {assessment.regret.actions.map((a) => (
+              <div key={a.id} className="rounded-xl border border-[var(--border)] bg-[var(--bg)] p-4 text-xs">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="font-extrabold">{a.label}</span>
+                  <span className="font-mono text-[10px] text-mist">wait {a.wait_minutes}m</span>
+                </div>
+                <div className="mt-2 space-y-1 text-[11px] text-mist">
+                  <p>Feasible options: <span className="font-mono font-bold text-frost">{a.feasible_options}</span></p>
+                  <p>Cheapest: <span className="font-mono font-bold text-frost">{a.cheapest_cost != null ? `${a.cheapest_cost} ${a.currency}` : "None"}</span></p>
+                  <p>Latest decision: <span className="font-mono font-bold text-amberwarn">{a.latest_decision_minutes != null ? `${a.latest_decision_minutes}m` : "n/a"}</span></p>
+                  <p>Uncertainty: {a.information_uncertainty}</p>
+                  <p>{a.deadline_consequence}</p>
+                </div>
+              </div>
+            ))}
+          </div>
+          <div className="mt-4 h-56 w-full">
+            <ResponsiveContainer width="100%" height="100%">
+              <BarChart data={assessment.regret.wait_curve}>
+                <CartesianGrid strokeDasharray="3 3" stroke="rgba(197,206,216,0.18)" />
+                <XAxis dataKey="offset_minutes" tickFormatter={(v) => `+${v}m`} tick={{ fill: "#94a3b8", fontSize: 12 }} />
+                <YAxis allowDecimals={false} tick={{ fill: "#94a3b8", fontSize: 12 }} />
+                <Tooltip
+                  contentStyle={{ backgroundColor: "#0B1220", borderColor: "#203b5a", borderRadius: "10px", color: "#F4F8FC", fontSize: "12px" }}
+                />
+                <Bar dataKey="feasible_options" name="Feasible options if waiting" fill="#F2B84B" radius={[6, 6, 0, 0]} />
+              </BarChart>
+            </ResponsiveContainer>
+          </div>
+          <p className="mt-2 text-[11px] text-mist">
+            Counterfactual estimates come from the same assessment engine. They are not observed outcomes.
+          </p>
+        </SectionCard>
+      )}
+
       {/* Adaptive Plan Ladder */}
       <SectionCard title="Adaptive Plan Ladder (A / B / C / D)" subtitle="Layered conditional strategies with activation rules and checklists">
         <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-4">

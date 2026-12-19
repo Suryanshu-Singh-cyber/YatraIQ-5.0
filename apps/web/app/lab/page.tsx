@@ -49,11 +49,20 @@ export default function LabPage() {
   const chartData = bench
     ? [
         {
-          metric: "Invalid Rec. % (Lower Better)",
+          metric: "Invalid Rec. % (lower better)",
           Baseline: bench.baseline_point_eta.invalid_recommendation_rate_pct,
           YatraIQ: bench.yatraiq_5.invalid_recommendation_rate_pct,
         },
-
+        {
+          metric: "Evidence Trace % (higher better)",
+          Baseline: bench.baseline_point_eta.evidence_traceability_pct ?? 0,
+          YatraIQ: bench.yatraiq_5.evidence_traceability_pct,
+        },
+        {
+          metric: "Uncertain Cases %",
+          Baseline: 0,
+          YatraIQ: bench.yatraiq_5.uncertain_rate_pct ?? 0,
+        },
       ]
     : [];
 
@@ -98,13 +107,15 @@ export default function LabPage() {
             {sys?.tests ? `${sys.tests.failed} failed · real test_results.json` : "Run scripts/run_tests.py"}
           </p>
         </SectionCard>
-        <SectionCard title="Local LLM (Ollama)">
-          <StatusBadge status={sys?.ai?.mode || "checking"} />
-          <p className="mt-2 text-[11px] text-mist">{sys?.ai?.ollama?.note || "—"}</p>
+        <SectionCard title="Strands Agents + Ollama">
+          <StatusBadge status={sys?.ai?.strands_active ? "STRANDS_AGENT_LOCAL" : sys?.ai?.mode || "checking"} />
+          <p className="mt-2 text-[11px] text-mist">{sys?.ai?.strands_note || sys?.ai?.ollama?.note || "—"}</p>
+          <p className="mt-1 text-[10px] text-mist/80">SDK installed: {sys?.ai?.strands_package_installed ? "yes" : "no"} · Provider: {sys?.ai?.strands_model_provider || "not active"}</p>
         </SectionCard>
-        <SectionCard title="OCR (Tesseract)">
+        <SectionCard title="OCR (AnnouncementLens)">
           <StatusBadge status={sys?.ocr?.mode || "checking"} />
           <p className="mt-2 text-[11px] text-mist">{sys?.ocr?.note || "—"}</p>
+          <p className="mt-1 text-[10px] text-mist/80">Fallback: {sys?.ocr?.browser_ocr_fallback || "tesseract.js"} in-browser OCR</p>
         </SectionCard>
       </div>
 
@@ -112,7 +123,7 @@ export default function LabPage() {
       {bench && (
         <SectionCard
           title="Real Executed Benchmark: Point-ETA Baseline vs YatraIQ 5.0"
-          subtitle={`${bench.label} · ${bench.scenarios_count} scenarios · Avg decision latency: ${bench.yatraiq_5.avg_decision_latency_ms} ms · Duplicate alerts: ${bench.yatraiq_5.duplicate_alert_count}`}
+          subtitle={`${bench.label} · ${bench.scenarios_count} scenarios · Avg decision latency: ${bench.yatraiq_5.avg_decision_latency_ms} ms · Duplicate alerts: ${bench.yatraiq_5.duplicate_alert_count} · Missed viable opportunities: ${bench.yatraiq_5.missed_viable_opportunities ?? "n/a"} · Decision-window accuracy: ${bench.yatraiq_5.decision_window_accuracy_pct ?? "n/a"}%`}
         >
           <div className="h-64 w-full">
             <ResponsiveContainer width="100%" height="100%">
