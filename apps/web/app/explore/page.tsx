@@ -7,6 +7,8 @@ import { api } from "@/lib/api";
 import { useYatraStore } from "@/lib/store";
 import type { Destination } from "@/lib/types";
 import { DataModeChip, SectionCard } from "@/components/Badges";
+import { DestinationCard } from "@/components/DestinationCard";
+import { PageIntro, Reveal } from "@/components/ui/Premium";
 
 const CATEGORIES = ["all", "mountains", "winter", "beaches", "heritage", "culture", "adventure", "nature", "food", "shopping", "family", "budget"];
 
@@ -63,18 +65,16 @@ export default function ExplorePage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-extrabold tracking-tight">Global Tourism Explorer</h1>
-          <p className="text-xs text-slate-500 dark:text-mist/80">
-            Curated starter catalog across 10 countries. Live weather powered by Open-Meteo; prices are estimates only.
-          </p>
-        </div>
-        <DataModeChip mode="ESTIMATED" />
-      </div>
+      <Reveal>
+        <PageIntro
+          eyebrow="Global explorer"
+          title="Find your next destination"
+          description="Curated starter catalog across 10 countries. Live weather by Open-Meteo. Prices are estimates only."
+          right={<DataModeChip mode="ESTIMATED" />}
+        />
+      </Reveal>
 
-      {/* Search & Filters */}
-      <div className="space-y-3">
+      <Reveal>
         <div className="flex gap-2">
           <div className="relative flex-1">
             <Search className="absolute left-3 top-2.5 h-4 w-4 text-mist" />
@@ -83,17 +83,19 @@ export default function ExplorePage() {
               onChange={(e) => setQuery(e.target.value)}
               onKeyDown={(e) => e.key === "Enter" && loadList(category, query)}
               placeholder="Search destinations, countries, or vibes (e.g. Switzerland, winter, Japan)…"
-              className="w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] py-2 pl-9 pr-3 text-xs outline-none focus:border-glacier"
+              className="field pl-9"
             />
           </div>
           <button
             onClick={() => loadList(category, query)}
-            className="rounded-xl bg-electric px-4 py-2 text-xs font-bold text-white"
+            className="btn btn-primary px-5"
           >
             Search
           </button>
         </div>
+      </Reveal>
 
+      <Reveal>
         <div className="flex gap-1.5 overflow-x-auto pb-1">
           {CATEGORIES.map((c) => (
             <button
@@ -107,97 +109,66 @@ export default function ExplorePage() {
             </button>
           ))}
         </div>
-      </div>
+      </Reveal>
 
-      {/* Detail panel if selected */}
       {selected && (
-        <SectionCard
-          title={`${selected.destination.name}, ${selected.destination.country}`}
-          subtitle={`Coordinates: ${selected.destination.lat}, ${selected.destination.lon} · Best season: ${selected.destination.best_season}`}
-          right={
-            <button onClick={() => setSelected(null)} className="text-xs font-semibold text-mist hover:text-white">
-              Close ✕
-            </button>
-          }
-        >
-          <div className="grid gap-4 lg:grid-cols-3">
-            <div className="lg:col-span-2 space-y-3">
-              <p className="text-sm text-slate-600 dark:text-mist">{selected.destination.description}</p>
-              <div className="grid gap-2 sm:grid-cols-2">
-                {selected.destination.attractions.map((a: any, i: number) => (
-                  <div key={i} className="rounded-xl border border-[var(--border)] bg-[var(--bg)] p-3 text-xs">
-                    <div className="font-bold">{a.title}</div>
-                    <div className="mt-1 text-[11px] text-mist">
-                      {a.category} · ~{a.duration}h · Indoor alt: {a.indoor_alt}
+        <Reveal>
+          <SectionCard
+            title={`${selected.destination.name}, ${selected.destination.country}`}
+            subtitle={`Coordinates: ${selected.destination.lat}, ${selected.destination.lon} · Best season: ${selected.destination.best_season}`}
+            right={
+              <button onClick={() => setSelected(null)} className="text-xs font-semibold text-mist hover:text-[var(--text)]">
+                Close ✕
+              </button>
+            }
+          >
+            <div className="grid gap-4 lg:grid-cols-3">
+              <div className="lg:col-span-2 space-y-3">
+                <p className="text-sm text-muted">{selected.destination.description}</p>
+                <div className="grid gap-2 sm:grid-cols-2">
+                  {selected.destination.attractions.map((a: any, i: number) => (
+                    <div key={i} className="rounded-xl border border-[var(--border)] bg-[var(--bg)] p-3 text-xs">
+                      <div className="font-bold">{a.title}</div>
+                      <div className="mt-1 text-[11px] text-mist">
+                        {a.category} · ~{a.duration}h · Indoor alt: {a.indoor_alt}
+                      </div>
                     </div>
-                  </div>
-                ))}
-              </div>
-              <Link
-                href={`/planner?destination=${encodeURIComponent(selected.destination.city)}`}
-                className="inline-flex rounded-xl bg-glacier px-4 py-2 text-xs font-bold text-navy"
-              >
-                Build Itinerary for {selected.destination.city} →
-              </Link>
-            </div>
-            <div className="rounded-xl border border-[var(--border)] bg-[var(--bg)] p-4 text-xs space-y-2">
-              <div className="flex items-center justify-between font-bold">
-                <span>Live Weather (Open-Meteo)</span>
-                <DataModeChip mode={selected.weather.data_mode} />
-              </div>
-              <div className="text-2xl font-extrabold font-mono">
-                {selected.weather.temperature_c != null ? `${selected.weather.temperature_c}°C` : "Offline"}
-              </div>
-              <div>{selected.weather.condition}</div>
-              <div className="text-[11px] text-mist">Exposure: {selected.weather.exposure_level} ({selected.weather.exposure_score}/100)</div>
-            </div>
-          </div>
-        </SectionCard>
-      )}
-
-      {/* Cards Grid */}
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-        {destinations.map((d) => {
-          const isSaved = savedIds.has(d.id);
-          return (
-            <div key={d.id} className="card-surface overflow-hidden rounded-2xl transition hover:-translate-y-0.5 hover:shadow-lg">
-              <div className={`h-32 bg-gradient-to-br ${d.image_gradient} p-4 flex flex-col justify-between text-white`}>
-                <div className="flex items-center justify-between">
-                  <span className="inline-flex items-center gap-1 rounded-full bg-black/35 px-2.5 py-0.5 text-[10px] font-semibold">
-                    <MapPin className="h-3 w-3" /> {d.country}
-                  </span>
-                  <button
-                    onClick={() => toggleSave(d.id)}
-                    aria-label="Save destination"
-                    className={`rounded-full p-1.5 backdrop-blur ${isSaved ? "bg-glacier text-navy" : "bg-black/35 text-white hover:bg-black/60"}`}
-                  >
-                    <Bookmark className="h-3.5 w-3.5" fill={isSaved ? "currentColor" : "none"} />
-                  </button>
-                </div>
-                <div className="text-lg font-extrabold">{d.name}</div>
-              </div>
-              <div className="p-4 space-y-3">
-                <p className="line-clamp-2 text-xs text-slate-600 dark:text-mist/85">{d.description}</p>
-                <div className="flex flex-wrap gap-1">
-                  {d.categories.slice(0, 4).map((cat) => (
-                    <span key={cat} className="rounded-md bg-[var(--bg)] px-2 py-0.5 text-[10px] capitalize text-mist">
-                      {cat}
-                    </span>
                   ))}
                 </div>
-                <div className="flex items-center justify-between pt-1">
-                  <span className="font-mono text-xs font-semibold text-glacier">~₹{d.estimated_daily_cost.INR}/day*</span>
-                  <button
-                    onClick={() => openDetail(d.id)}
-                    className="rounded-lg border border-glacier/40 px-3 py-1 text-xs font-semibold text-glacier hover:bg-glacier/15"
-                  >
-                    Details & Weather
-                  </button>
+                <Link
+                  href={`/planner?destination=${encodeURIComponent(selected.destination.city)}`}
+                  className="btn btn-primary px-4 py-2 text-xs"
+                >
+                  Build Itinerary for {selected.destination.city} →
+                </Link>
+              </div>
+              <div className="rounded-xl border border-[var(--border)] bg-[var(--bg)] p-4 text-xs space-y-2">
+                <div className="flex items-center justify-between font-bold">
+                  <span>Live Weather (Open-Meteo)</span>
+                  <DataModeChip mode={selected.weather.data_mode} />
                 </div>
+                <div className="text-2xl font-extrabold font-mono">
+                  {selected.weather.temperature_c != null ? `${selected.weather.temperature_c}°C` : "Offline"}
+                </div>
+                <div>{selected.weather.condition}</div>
+                <div className="text-[11px] text-mist">Exposure: {selected.weather.exposure_level} ({selected.weather.exposure_score}/100)</div>
               </div>
             </div>
-          );
-        })}
+          </SectionCard>
+        </Reveal>
+      )}
+
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        {destinations.map((d, i) => (
+          <Reveal key={d.id} delay={i * 0.03}>
+            <DestinationCard
+              dest={d}
+              saved={savedIds.has(d.id)}
+              onSave={toggleSave}
+              onOpen={openDetail}
+            />
+          </Reveal>
+        ))}
       </div>
     </div>
   );

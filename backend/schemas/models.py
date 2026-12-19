@@ -248,7 +248,6 @@ class ChatRequest(BaseModel):
     message: str
     journey_id: Optional[str] = None
     language: str = "en"
-    voice_mode: bool = False
     session_id: Optional[str] = None
     history: list[dict[str, str]] = Field(default_factory=list)
 

@@ -15,7 +15,7 @@ engine and browser voice tools. No key is ever sent to the frontend.
 from __future__ import annotations
 
 import re
-from typing import Any, Iterator, Optional
+from typing import Any, Optional
 
 import httpx
 
@@ -143,61 +143,10 @@ def chat_completion(
     return text
 
 
-def stream_chat_completion(
-    messages: list[dict[str, str]],
-    model: Optional[str] = None,
-    temperature: float = 0.4,
-    max_tokens: int = 900,
-    session_id: Optional[str] = None,
-) -> Iterator[str]:
-    """Yield assistant text deltas from a streaming Sarvam chat completion."""
-    if not sarvam_configured():
-        raise SarvamError("SARVAM_API_KEY is not configured.")
-    headers = _headers()
-    if session_id:
-        headers["x-session-affinity"] = session_id
-    payload = {
-        "model": model or settings.sarvam_chat_model,
-        "messages": messages,
-        "temperature": temperature,
-        "max_tokens": max_tokens,
-        "stream": True,
-    }
-    try:
-        with httpx.Client(timeout=settings.sarvam_timeout_seconds) as client:
-            with client.stream(
-                "POST", f"{settings.sarvam_base_url}/v2/chat/completions", headers=headers, json=payload
-            ) as resp:
-                if resp.status_code >= 400:
-                    resp.read()
-                    raise SarvamError(_error_detail(resp))
-                for line in resp.iter_lines():
-                    if not line or not line.startswith("data:"):
-                        continue
-                    data = line[5:].strip()
-                    if data == "[DONE]":
-                        break
-                    try:
-                        chunk = httpx.Response(200, content=data).json()
-                    except Exception:
-                        continue
-                    choices = chunk.get("choices") or []
-                    if not choices:
-                        continue
-                    delta = choices[0].get("delta") or {}
-                    text = delta.get("content")
-                    if isinstance(text, str) and text:
-                        yield text
-    except SarvamError:
-        raise
-    except Exception as exc:
-        raise SarvamError(f"Sarvam chat stream failed: {exc}") from exc
-
-
 def transcribe_audio(
     audio_bytes: bytes,
-    filename: str = "recording.webm",
-    content_type: str = "audio/webm",
+    filename: str = "recording.wav",
+    content_type: str = "audio/wav",
     language_code: str = "unknown",
     mode: str = "transcribe",
 ) -> dict[str, Any]:
@@ -206,7 +155,7 @@ def transcribe_audio(
         raise SarvamError("SARVAM_API_KEY is not configured.")
     data: dict[str, str] = {"model": settings.sarvam_stt_model, "mode": mode}
     data["language_code"] = language_code if language_code and language_code.lower() != "unknown" else "unknown"
-    files = {"file": (filename or "recording.webm", audio_bytes, content_type or "audio/webm")}
+    files = {"file": (filename or "recording.wav", audio_bytes, content_type or "audio/wav")}
     try:
         with httpx.Client(timeout=max(settings.sarvam_timeout_seconds, 45.0)) as client:
             resp = client.post(

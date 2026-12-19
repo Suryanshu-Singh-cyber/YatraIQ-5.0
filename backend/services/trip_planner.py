@@ -211,7 +211,7 @@ def analyze_conversation(message: str, history: Optional[list[dict[str, Any]]] =
         if cities:
             origin, dest = _apply_cities(origin, dest, cities, low)
         parsed = parse_budget(content)
-        if parsed and (awaiting_budget or any(w in low for w in BUDGET_WORDS)):
+        if parsed and (awaiting_budget or any(w in low for w in BUDGET_WORDS) or any(w in low for w in UNLIMITED_WORDS)):
             budget = parsed
             awaiting_budget = False
 
@@ -224,7 +224,7 @@ def analyze_conversation(message: str, history: Optional[list[dict[str, Any]]] =
     if cities_now:
         origin, dest = _apply_cities(origin, dest, cities_now, low)
     parsed_now = parse_budget(message or "")
-    if parsed_now and (awaiting_budget or any(w in low for w in BUDGET_WORDS) or len((message or "").strip()) <= 24):
+    if parsed_now and (awaiting_budget or any(w in low for w in BUDGET_WORDS) or any(w in low for w in UNLIMITED_WORDS) or len((message or "").strip()) <= 24):
         budget = parsed_now
         awaiting_budget = False
 

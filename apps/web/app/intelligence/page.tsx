@@ -15,6 +15,7 @@ import {
 import { useYatraStore } from "@/lib/store";
 import { formatLocalTime } from "@/lib/api";
 import { DataModeChip, SectionCard, StatusBadge } from "@/components/Badges";
+import { PageIntro, Reveal } from "@/components/ui/Premium";
 
 export default function IntelligencePage() {
   const { journey, assessment, refreshActive } = useYatraStore();
@@ -33,15 +34,14 @@ export default function IntelligencePage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-extrabold tracking-tight">Decision Intelligence</h1>
-          <p className="text-xs text-slate-500 dark:text-mist/80">
-            OptionDecay, Last Safe Switch, WaitWise, SignalTrust, Adaptive Plan Ladder & FogShield — live from the canonical engine.
-          </p>
-        </div>
-        <DataModeChip mode={assessment.data_mode} />
-      </div>
+      <Reveal>
+        <PageIntro
+          eyebrow="Decision intelligence"
+          title="Decision Intelligence"
+          description="OptionDecay, Last Safe Switch, WaitWise, SignalTrust, Adaptive Plan Ladder & FogShield — live from the canonical engine."
+          right={<DataModeChip mode={assessment.data_mode} />}
+        />
+      </Reveal>
 
       {/* Flagship OptionDecay Charts */}
       <div className="grid gap-4 lg:grid-cols-2">

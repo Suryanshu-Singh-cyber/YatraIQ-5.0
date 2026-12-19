@@ -6,6 +6,7 @@ import { api, formatLocalTime } from "@/lib/api";
 import { useYatraStore } from "@/lib/store";
 import type { Assessment } from "@/lib/types";
 import { DataModeChip, SectionCard, StatusBadge } from "@/components/Badges";
+import { PageIntro, Reveal } from "@/components/ui/Premium";
 
 export default function RecoveryPage() {
   const { journey, assessment, refreshActive, setToast } = useYatraStore();
@@ -77,22 +78,21 @@ export default function RecoveryPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-extrabold tracking-tight">Recovery & DecisionTwin</h1>
-          <p className="text-xs text-slate-500 dark:text-mist/80">
-            Ranked conditional recovery plans with isolated what-if simulation. Active state is never mutated by simulations.
-          </p>
-        </div>
-        {simResult && (
-          <button
-            onClick={() => setSimResult(null)}
-            className="rounded-lg border border-amberwarn/50 bg-amberwarn/15 px-3 py-1.5 text-xs font-bold text-amberwarn"
-          >
-            Exit Simulation View (Showing Sandbox)
-          </button>
-        )}
-      </div>
+      <Reveal>
+        <PageIntro
+          eyebrow="Recovery"
+          title="Recovery & DecisionTwin"
+          description="Ranked conditional recovery plans with isolated what-if simulation. Active state is never mutated by simulations."
+          right={simResult ? (
+            <button
+              onClick={() => setSimResult(null)}
+              className="rounded-lg border border-amberwarn/50 bg-amberwarn/15 px-3 py-1.5 text-xs font-bold text-amberwarn"
+            >
+              Exit Simulation View (Showing Sandbox)
+            </button>
+          ) : undefined}
+        />
+      </Reveal>
 
       {/* DecisionTwin Controls */}
       <SectionCard

@@ -450,7 +450,6 @@ async def answer_conversation(
     observations: list[Observation],
     language: str = "en",
     history: Optional[list[dict[str, str]]] = None,
-    voice_mode: bool = False,
     session_id: Optional[str] = None,
 ) -> dict[str, Any]:
     """Full conversational turn: multi-turn trip planner first, then general grounded Q&A."""

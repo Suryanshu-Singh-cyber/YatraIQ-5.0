@@ -33,7 +33,6 @@ export interface ChatPayload {
   message: string;
   journey_id?: string;
   language: string;
-  voice_mode?: boolean;
   session_id?: string;
   history?: ChatTurn[];
 }
@@ -41,7 +40,6 @@ export interface ChatPayload {
 export interface ChatStreamHandlers {
   onMeta?: (meta: any) => void;
   onToken?: (text: string) => void;
-  onDone?: (data: any) => void;
 }
 
 export const api = {
@@ -97,6 +95,20 @@ export const api = {
   },
   destinationDetail: (id: string) =>
     request<any>(`/api/tourism/destinations/${encodeURIComponent(id)}`),
+  compareTrip: (origin: string, destination: string, opts?: { budget?: number; mode?: string; language?: string }) => {
+    const p = new URLSearchParams({ origin, destination });
+    if (opts?.budget) p.set("budget", String(opts.budget));
+    if (opts?.mode) p.set("mode", opts.mode);
+    if (opts?.language) p.set("language", opts.language);
+    return request<{
+      plan: any;
+      reply: string;
+      quick_replies: string[];
+      stage: string;
+      data_mode: string;
+      notice: string;
+    }>(`/api/trip/compare?${p.toString()}`);
+  },
   generateItinerary: (body: Record<string, any>) =>
     request<any>("/api/itineraries/generate", {
       method: "POST",
@@ -153,7 +165,6 @@ export const api = {
             const parsed = JSON.parse(data);
             if (event === "meta") handlers.onMeta?.(parsed);
             else if (event === "token") handlers.onToken?.(parsed.text || "");
-            else if (event === "done") handlers.onDone?.(parsed);
           } catch {
             // ignore malformed chunk
           }
@@ -162,9 +173,9 @@ export const api = {
       }
     }
   },
-  voiceSTT: (file: Blob, languageCode: string, filename = "recording.webm") => {
+  voiceSTT: (file: Blob, languageCode: string) => {
     const fd = new FormData();
-    fd.append("file", file, filename);
+    fd.append("file", file, "recording.wav");
     fd.append("language_code", languageCode);
     return request<{ transcript: string; language_code?: string | null; model: string; engine: string }>(
       "/api/voice/stt",

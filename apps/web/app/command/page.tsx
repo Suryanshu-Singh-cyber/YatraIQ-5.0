@@ -15,6 +15,7 @@ import {
 import { api, formatLocalTime } from "@/lib/api";
 import { useYatraStore } from "@/lib/store";
 import { DataModeChip, SectionCard, StatusBadge } from "@/components/Badges";
+import { PageIntro, Reveal } from "@/components/ui/Premium";
 import { RouteVisualizer } from "@/components/RouteVisualizer";
 
 export default function CommandCentrePage() {
@@ -65,18 +66,19 @@ export default function CommandCentrePage() {
 
   return (
     <div className="space-y-6">
-      {/* Header bar */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <div className="flex items-center gap-2">
-            <h1 className="text-2xl font-extrabold tracking-tight">Journey Command Centre</h1>
-            <DataModeChip mode={assessment.data_mode} />
-            <span className="rounded-md border border-[var(--border)] px-2 py-0.5 text-[11px] font-mono">
-              Rev {assessment.revision}
-            </span>
-          </div>
-          <p className="mt-0.5 text-sm text-slate-500 dark:text-mist/85">{journey.name}</p>
-        </div>
+      <Reveal>
+        <PageIntro
+          eyebrow="Journey command centre"
+          title="Journey Command Centre"
+          description={journey.name}
+          right={
+            <div className="flex flex-wrap items-center gap-2">
+              <DataModeChip mode={assessment.data_mode} />
+              <span className="rounded-md border border-[var(--border)] px-2 py-0.5 text-[11px] font-mono">Rev {assessment.revision}</span>
+            </div>
+          }
+        />
+      </Reveal>
 
         <div className="flex flex-wrap gap-2">
           <button
@@ -95,7 +97,6 @@ export default function CommandCentrePage() {
             Refresh
           </button>
         </div>
-      </div>
 
       {/* Above-the-fold 5-second answer hero */}
       <div

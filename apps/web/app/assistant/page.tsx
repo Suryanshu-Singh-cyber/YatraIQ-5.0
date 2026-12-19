@@ -86,6 +86,91 @@ function uid(): string {
   return Math.random().toString(36).slice(2) + Date.now().toString(36);
 }
 
+interface WavRecorder {
+  stop: () => Blob;
+  cancel: () => void;
+}
+
+function encodeWavBlob(chunks: Float32Array[], inputRate: number): Blob {
+  const total = chunks.reduce((n, c) => n + c.length, 0);
+  const merged = new Float32Array(total);
+  let offset = 0;
+  for (const c of chunks) {
+    merged.set(c, offset);
+    offset += c.length;
+  }
+  const targetRate = Math.min(inputRate, 16000);
+  let samples = merged;
+  if (inputRate > targetRate) {
+    const ratio = inputRate / targetRate;
+    const out = new Float32Array(Math.floor(merged.length / ratio));
+    for (let i = 0; i < out.length; i++) {
+      const start = Math.floor(i * ratio);
+      const end = Math.min(merged.length, Math.floor((i + 1) * ratio));
+      let sum = 0;
+      for (let j = start; j < end; j++) sum += merged[j];
+      out[i] = sum / Math.max(1, end - start);
+    }
+    samples = out;
+  }
+  const buffer = new ArrayBuffer(44 + samples.length * 2);
+  const view = new DataView(buffer);
+  const writeAscii = (at: number, text: string) => {
+    for (let i = 0; i < text.length; i++) view.setUint8(at + i, text.charCodeAt(i));
+  };
+  writeAscii(0, "RIFF");
+  view.setUint32(4, 36 + samples.length * 2, true);
+  writeAscii(8, "WAVE");
+  writeAscii(12, "fmt ");
+  view.setUint32(16, 16, true);
+  view.setUint16(20, 1, true);
+  view.setUint16(22, 1, true);
+  view.setUint32(24, targetRate, true);
+  view.setUint32(28, targetRate * 2, true);
+  view.setUint16(32, 2, true);
+  view.setUint16(34, 16, true);
+  writeAscii(36, "data");
+  view.setUint32(40, samples.length * 2, true);
+  for (let i = 0; i < samples.length; i++) {
+    const sample = Math.max(-1, Math.min(1, samples[i]));
+    view.setInt16(44 + i * 2, sample < 0 ? sample * 0x8000 : sample * 0x7fff, true);
+  }
+  return new Blob([buffer], { type: "audio/wav" });
+}
+
+async function startWavCapture(stream: MediaStream): Promise<WavRecorder> {
+  const Ctx: typeof AudioContext = window.AudioContext || (window as any).webkitAudioContext;
+  const ctx = new Ctx();
+  await ctx.resume().catch(() => {});
+  const source = ctx.createMediaStreamSource(stream);
+  const processor = ctx.createScriptProcessor(4096, 1, 1);
+  const chunks: Float32Array[] = [];
+  const sampleRate = ctx.sampleRate;
+  processor.onaudioprocess = (event) => {
+    chunks.push(new Float32Array(event.inputBuffer.getChannelData(0)));
+  };
+  source.connect(processor);
+  processor.connect(ctx.destination);
+  const cleanup = () => {
+    processor.onaudioprocess = null;
+    try {
+      processor.disconnect();
+    } catch {}
+    try {
+      source.disconnect();
+    } catch {}
+    stream.getTracks().forEach((t) => t.stop());
+    void ctx.close().catch(() => {});
+  };
+  return {
+    stop: () => {
+      cleanup();
+      return encodeWavBlob(chunks, sampleRate);
+    },
+    cancel: cleanup,
+  };
+}
+
 function greeting(lang: string): Msg {
   return {
     id: uid(),
@@ -109,13 +194,11 @@ export default function AssistantPage() {
   const [quickReplies, setQuickReplies] = useState<string[]>(STARTER_CHIPS.en);
 
   const messagesRef = useRef<Msg[]>([]);
-  const scrollRef = useRef<HTMLDivElement | null>(null);
   const bottomRef = useRef<HTMLDivElement | null>(null);
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
   const abortRef = useRef<AbortController | null>(null);
   const recognitionRef = useRef<any>(null);
-  const mediaRecorderRef = useRef<MediaRecorder | null>(null);
-  const mediaStreamRef = useRef<MediaStream | null>(null);
+  const wavRecorderRef = useRef<WavRecorder | null>(null);
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const busyRef = useRef(false);
   const sendRef = useRef<(text?: string) => void>(() => {});
@@ -135,8 +218,8 @@ export default function AssistantPage() {
         recognitionRef.current?.stop();
       } catch {}
       try {
-        mediaRecorderRef.current?.stop();
-        mediaStreamRef.current?.getTracks().forEach((t) => t.stop());
+        wavRecorderRef.current?.cancel();
+        wavRecorderRef.current = null;
       } catch {}
       if (typeof window !== "undefined") {
         try {
@@ -249,14 +332,49 @@ export default function AssistantPage() {
     browserSpeak(clean);
   };
 
-  const stopListening = () => {
-    try {
-      mediaRecorderRef.current?.stop();
-    } catch {}
+  const cancelListening = () => {
     try {
       recognitionRef.current?.stop();
     } catch {}
-    setVoiceState("idle");
+    try {
+      wavRecorderRef.current?.cancel();
+    } catch {}
+    wavRecorderRef.current = null;
+  };
+
+  const stopListening = () => {
+    try {
+      recognitionRef.current?.stop();
+    } catch {}
+    const recorder = wavRecorderRef.current;
+    wavRecorderRef.current = null;
+    if (!recorder) {
+      setVoiceState("idle");
+      return;
+    }
+    const wav = recorder.stop();
+    if (wav.size <= 44) {
+      setVoiceState("idle");
+      setToast("No speech detected — please try again.", "warn");
+      return;
+    }
+    setVoiceState("processing");
+    (async () => {
+      try {
+        const res = await api.voiceSTT(wav, activeLang.sarvam ? activeLang.voice : "unknown");
+        const transcript = (res.transcript || "").trim();
+        if (transcript) {
+          setInput(transcript);
+          sendRef.current(transcript);
+        } else {
+          setVoiceState("idle");
+          setToast("No speech detected — please try again.", "warn");
+        }
+      } catch (e: any) {
+        setVoiceState("idle");
+        setToast(e.message || "Speech-to-text failed.", "error");
+      }
+    })();
   };
 
   const startBrowserListening = () => {
@@ -300,45 +418,18 @@ export default function AssistantPage() {
     rec.start();
   };
 
-  const startSarvamRecording = async (): Promise<boolean> => {
-    if (typeof navigator === "undefined" || !navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === "undefined") {
-      return false;
-    }
+  const startSarvamRecording = async (): Promise<"started" | "denied" | "unavailable"> => {
+    if (typeof navigator === "undefined" || !navigator.mediaDevices?.getUserMedia) return "unavailable";
+    let stream: MediaStream | null = null;
     try {
       stopSpeech();
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-      mediaStreamRef.current = stream;
-      const rec = new MediaRecorder(stream);
-      const chunks: BlobPart[] = [];
-      rec.ondataavailable = (e: BlobEvent) => {
-        if (e.data.size) chunks.push(e.data);
-      };
-      rec.onstop = async () => {
-        stream.getTracks().forEach((t) => t.stop());
-        mediaStreamRef.current = null;
-        const blob = new Blob(chunks, { type: rec.mimeType || "audio/webm" });
-        setVoiceState("processing");
-        try {
-          const res = await api.voiceSTT(blob, activeLang.sarvam ? activeLang.voice : "unknown");
-          const transcript = (res.transcript || "").trim();
-          if (transcript) {
-            setInput(transcript);
-            sendRef.current(transcript);
-          } else {
-            setVoiceState("idle");
-            setToast("No speech detected — please try again.", "warn");
-          }
-        } catch (e: any) {
-          setVoiceState("idle");
-          setToast(e.message || "Speech-to-text failed.", "error");
-        }
-      };
-      rec.start();
-      mediaRecorderRef.current = rec;
+      stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      wavRecorderRef.current = await startWavCapture(stream);
       setVoiceState("listening");
-      return true;
-    } catch {
-      return false;
+      return "started";
+    } catch (e: any) {
+      stream?.getTracks().forEach((t) => t.stop());
+      return e?.name === "NotAllowedError" || e?.name === "SecurityError" ? "denied" : "unavailable";
     }
   };
 
@@ -347,10 +438,16 @@ export default function AssistantPage() {
       stopListening();
       return;
     }
+    if (busyRef.current) return;
     stopSpeech();
     if (sarvamReady && activeLang.sarvam) {
-      const started = await startSarvamRecording();
-      if (started) return;
+      const result = await startSarvamRecording();
+      if (result === "started") return;
+      if (result === "denied") {
+        setVoiceState("idle");
+        setToast("Microphone permission is blocked. Allow microphone access in your browser and try again.", "warn");
+        return;
+      }
     }
     startBrowserListening();
   };
@@ -390,7 +487,6 @@ export default function AssistantPage() {
           message: text,
           journey_id: journey?.id,
           language,
-          voice_mode: true,
           session_id: sessionIdRef.current,
           history,
         },
@@ -415,7 +511,6 @@ export default function AssistantPage() {
             accumulated += chunk;
             setMessages((prev) => prev.map((msg) => (msg.id === assistantId ? { ...msg, text: accumulated } : msg)));
           },
-          onDone: () => {},
         },
         controller.signal
       );
@@ -461,7 +556,8 @@ export default function AssistantPage() {
       abortRef.current?.abort();
     } catch {}
     stopSpeech();
-    stopListening();
+    cancelListening();
+    setVoiceState("idle");
     busyRef.current = false;
     setBusy(false);
     sessionIdRef.current = uid();
@@ -651,7 +747,6 @@ export default function AssistantPage() {
         <div className="lg:col-span-8 xl:col-span-9">
           <div className="card-surface flex flex-col rounded-3xl p-3 sm:p-5">
             <div
-              ref={scrollRef}
               className="chat-scroll flex max-h-[58vh] min-h-[400px] flex-1 flex-col gap-4 overflow-y-auto px-1 pb-2 pr-2"
             >
               {messages.map((m) => (

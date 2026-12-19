@@ -8,28 +8,38 @@ import {
   ArrowRight,
   Bus,
   Car,
-  CloudSnow,
+  CloudSun,
   Compass,
   Plane,
-  ShieldCheck,
   Sparkles,
   TrainFront,
-  TrendingDown,
   Zap,
 } from "lucide-react";
 import { api } from "@/lib/api";
 import { useYatraStore } from "@/lib/store";
 import type { Destination } from "@/lib/types";
 import { DataModeChip } from "@/components/Badges";
+import { DestinationCard } from "@/components/DestinationCard";
+import { Reveal, SectionHead } from "@/components/ui/Premium";
+
+const MODES = [
+  { id: "train", label: "Train", icon: TrainFront },
+  { id: "flight", label: "Flight", icon: Plane },
+  { id: "bus", label: "Bus", icon: Bus },
+  { id: "car", label: "Car", icon: Car },
+];
 
 export default function LandingPage() {
   const router = useRouter();
   const { setActiveJourneyId, setToast } = useYatraStore();
-  const [mode, setMode] = useState("train");
-  const [origin, setOrigin] = useState("Lucknow");
-  const [destination, setDestination] = useState("New Delhi");
+  const [origin, setOrigin] = useState("Delhi");
+  const [destination, setDestination] = useState("Lucknow");
   const [date, setDate] = useState("2026-01-15");
   const [passengers, setPassengers] = useState(1);
+  const [mode, setMode] = useState("train");
+  const [budget, setBudget] = useState<string>("");
+  const [comparing, setComparing] = useState(false);
+  const [result, setResult] = useState<any>(null);
   const [featured, setFeatured] = useState<Destination[]>([]);
 
   useEffect(() => {
@@ -45,15 +55,42 @@ export default function LandingPage() {
     router.push(target);
   };
 
+  const compare = async () => {
+    if (!origin.trim() || !destination.trim()) {
+      setToast("Enter both origin and destination.", "warn");
+      return;
+    }
+    setComparing(true);
+    try {
+      const res = await api.compareTrip(origin.trim(), destination.trim(), {
+        budget: budget ? Number(budget) : undefined,
+        mode,
+        language: "en",
+      });
+      setResult(res);
+    } catch (e: any) {
+      setToast(e.message || "Comparison failed", "error");
+    } finally {
+      setComparing(false);
+    }
+  };
+
+  const plan = result?.plan;
+  const weather = plan?.weather;
+
   return (
-    <div className="space-y-12">
-      {/* Cinematic Hero */}
-      <section className="relative overflow-hidden rounded-3xl border border-[#203b5a] bg-navy px-6 py-12 text-frostwhite shadow-2xl sm:px-10 sm:py-16">
-        <div className="pointer-events-none absolute inset-0 hero-mist" />
-        <div className="pointer-events-none absolute -right-20 -top-20 h-72 w-72 rounded-full bg-glacier/15 blur-3xl" />
+    <div className="space-y-14">
+      <section className="relative overflow-hidden rounded-[2rem] border border-white/10 bg-navy text-frostwhite shadow-2xl">
+        <img
+          src="/images/hero.jpg"
+          alt="Himalayan journey"
+          className="absolute inset-0 h-full w-full object-cover opacity-60"
+        />
+        <div className="absolute inset-0 bg-gradient-to-r from-navy/95 via-navy/75 to-navy/30" />
+        <div className="pointer-events-none absolute -right-20 -top-20 h-72 w-72 rounded-full bg-glacier/20 blur-3xl" />
         <div className="pointer-events-none absolute -bottom-24 left-1/3 h-64 w-64 rounded-full bg-electric/20 blur-3xl" />
 
-        <div className="relative grid gap-10 lg:grid-cols-12 lg:items-center">
+        <div className="relative grid gap-10 px-6 py-12 sm:px-10 sm:py-16 lg:grid-cols-12 lg:items-center">
           <div className="space-y-6 lg:col-span-7">
             <motion.div
               initial={{ opacity: 0, y: 12 }}
@@ -61,20 +98,18 @@ export default function LandingPage() {
               transition={{ duration: 0.4 }}
               className="inline-flex items-center gap-2 rounded-full border border-glacier/40 bg-glacier/10 px-3 py-1 text-xs font-semibold text-glacier"
             >
-              <CloudSnow className="h-3.5 w-3.5" />
-              AWS Winter Hacks 2026 · Multimodal Recovery Intelligence
+              <CloudSun className="h-3.5 w-3.5" />
+              Live weather · Estimated fares · Voice-first assistant
             </motion.div>
 
             <motion.h1
               initial={{ opacity: 0, y: 16 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.5, delay: 0.05 }}
-              className="text-3xl font-extrabold leading-tight tracking-tight sm:text-5xl"
+              className="font-display text-4xl leading-[1.02] tracking-tight sm:text-6xl"
             >
-              The world is yours to explore.{" "}
-              <span className="bg-gradient-to-r from-glacier via-frost to-electric bg-clip-text text-transparent">
-                Travel with intelligence.
-              </span>
+              Travel with intelligence,{" "}
+              <span className="text-gradient italic">not guesswork.</span>
             </motion.h1>
 
             <motion.p
@@ -83,263 +118,225 @@ export default function LandingPage() {
               transition={{ duration: 0.5, delay: 0.12 }}
               className="max-w-2xl text-sm text-mist sm:text-base"
             >
-              Every journey. Every connection. One intelligent travel companion.
-              YatraIQ answers the question standard booking apps ignore:{" "}
-              <span className="font-semibold text-frostwhite">
-                &ldquo;What should I do now, how certain is that recommendation, and what will I lose if I wait?&rdquo;
-              </span>
+              Compare trains, flights, buses and cars with live weather. Build weather-aware itineraries. Recover from delays with confidence. Ask YatraSaathi anything.
             </motion.p>
 
             <div className="flex flex-wrap gap-3">
               <button
                 onClick={() => launchDemo("demo-in-winter-rail", "/command")}
-                className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-glacier to-electric px-5 py-3 text-sm font-bold text-navy shadow-lg transition hover:brightness-110"
+                className="btn btn-primary px-5 py-3"
               >
                 <Zap className="h-4 w-4" />
                 Launch Winter Rail Demo
                 <ArrowRight className="h-4 w-4" />
               </button>
-              <Link
-                href="/planner"
-                className="inline-flex items-center gap-2 rounded-xl border border-white/20 bg-white/5 px-5 py-3 text-sm font-semibold text-frostwhite transition hover:bg-white/10"
-              >
+              <Link href="/planner" className="btn btn-outline border-white/20 bg-white/5 text-frostwhite hover:bg-white/10">
                 <Sparkles className="h-4 w-4 text-frost" />
                 AI Trip Architect
               </Link>
-              <Link
-                href="/assistant"
-                className="inline-flex items-center gap-2 rounded-xl border border-glacier/30 bg-glacier/10 px-5 py-3 text-sm font-semibold text-glacier transition hover:bg-glacier/20"
-              >
-                Ask YatraSaathi (Hindi / EN)
+              <Link href="/assistant" className="btn btn-outline border-glacier/30 bg-glacier/10 text-glacier hover:bg-glacier/20">
+                <Compass className="h-4 w-4" />
+                Ask YatraSaathi
               </Link>
             </div>
           </div>
 
-          {/* Search & Mode Selector Card */}
           <motion.div
             initial={{ opacity: 0, scale: 0.97 }}
             animate={{ opacity: 1, scale: 1 }}
             transition={{ duration: 0.45, delay: 0.1 }}
-            className="rounded-2xl border border-white/15 bg-ocean/85 p-5 backdrop-blur lg:col-span-5"
+            className="card-surface rounded-3xl p-5 lg:col-span-5"
           >
             <div className="mb-4 flex items-center justify-between">
-              <span className="text-xs font-semibold uppercase tracking-wider text-frost">
-                Plan or Explore a Journey
-              </span>
+              <span className="text-xs font-semibold uppercase tracking-wider text-muted">Compare journeys</span>
               <DataModeChip mode="ESTIMATED" />
             </div>
 
-            <div className="mb-4 grid grid-cols-4 gap-1.5 rounded-xl bg-navy/70 p-1">
-              {[
-                { id: "train", label: "Train", icon: TrainFront },
-                { id: "flight", label: "Flight", icon: Plane },
-                { id: "bus", label: "Bus", icon: Bus },
-                { id: "car", label: "Car", icon: Car },
-              ].map((m) => {
-                const Icon = m.icon;
-                return (
-                  <button
-                    key={m.id}
-                    onClick={() => setMode(m.id)}
-                    className={`flex flex-col items-center gap-1 rounded-lg py-2 text-[11px] font-semibold transition ${
-                      mode === m.id ? "bg-electric text-white" : "text-mist hover:bg-white/5"
-                    }`}
-                  >
-                    <Icon className="h-4 w-4" />
-                    {m.label}
-                  </button>
-                );
-              })}
-            </div>
-
-            <div className="grid gap-3 sm:grid-cols-2">
-              <label className="text-xs text-mist">
-                Origin
+            <div className="grid grid-cols-2 gap-2">
+              <label className="text-xs font-semibold text-muted">
+                From
                 <input
                   value={origin}
                   onChange={(e) => setOrigin(e.target.value)}
-                  className="mt-1 w-full rounded-lg border border-white/15 bg-navy/80 px-3 py-2 text-sm text-white outline-none focus:border-glacier"
+                  className="field mt-1"
+                  placeholder="Delhi"
                 />
               </label>
-              <label className="text-xs text-mist">
-                Destination
+              <label className="text-xs font-semibold text-muted">
+                To
                 <input
                   value={destination}
                   onChange={(e) => setDestination(e.target.value)}
-                  className="mt-1 w-full rounded-lg border border-white/15 bg-navy/80 px-3 py-2 text-sm text-white outline-none focus:border-glacier"
-                />
-              </label>
-              <label className="text-xs text-mist">
-                Travel Date
-                <input
-                  type="date"
-                  value={date}
-                  onChange={(e) => setDate(e.target.value)}
-                  className="mt-1 w-full rounded-lg border border-white/15 bg-navy/80 px-3 py-2 text-sm text-white outline-none focus:border-glacier"
-                />
-              </label>
-              <label className="text-xs text-mist">
-                Passengers
-                <input
-                  type="number"
-                  min={1}
-                  max={12}
-                  value={passengers}
-                  onChange={(e) => setPassengers(Number(e.target.value))}
-                  className="mt-1 w-full rounded-lg border border-white/15 bg-navy/80 px-3 py-2 text-sm text-white outline-none focus:border-glacier"
+                  className="field mt-1"
+                  placeholder="Lucknow"
                 />
               </label>
             </div>
 
-            <button
-              onClick={() =>
-                router.push(
-                  `/planner?origin=${encodeURIComponent(origin)}&destination=${encodeURIComponent(destination)}&mode=${mode}&date=${date}&passengers=${passengers}`
-                )
-              }
-              className="mt-4 flex w-full items-center justify-center gap-2 rounded-xl bg-glacier px-4 py-2.5 text-sm font-bold text-navy transition hover:brightness-110"
-            >
-              <Compass className="h-4 w-4" />
-              Explore & Build AI Itinerary
+            <div className="mt-2 grid grid-cols-3 gap-2">
+              <label className="text-xs font-semibold text-muted">
+                Date
+                <input type="date" value={date} onChange={(e) => setDate(e.target.value)} className="field mt-1" />
+              </label>
+              <label className="text-xs font-semibold text-muted">
+                Travellers
+                <input
+                  type="number"
+                  min={1}
+                  value={passengers}
+                  onChange={(e) => setPassengers(Number(e.target.value))}
+                  className="field mt-1"
+                />
+              </label>
+              <label className="text-xs font-semibold text-muted">
+                Budget (₹)
+                <input
+                  type="number"
+                  min={0}
+                  value={budget}
+                  onChange={(e) => setBudget(e.target.value)}
+                  placeholder="No limit"
+                  className="field mt-1"
+                />
+              </label>
+            </div>
+
+            <div className="mt-3 grid grid-cols-4 gap-1.5 rounded-xl bg-[var(--bg)] p-1">
+              {MODES.map((m) => (
+                <button
+                  key={m.id}
+                  onClick={() => setMode(m.id)}
+                  className={`flex items-center justify-center gap-1.5 rounded-lg py-2 text-xs font-bold transition ${
+                    mode === m.id ? "bg-glacier text-navy shadow-glow" : "text-muted hover:text-[var(--text)]"
+                  }`}
+                >
+                  <m.icon className="h-3.5 w-3.5" />
+                  {m.label}
+                </button>
+              ))}
+            </div>
+
+            <button onClick={compare} disabled={comparing} className="btn btn-primary mt-4 w-full">
+              {comparing ? "Comparing..." : "Compare options"}
+              <ArrowRight className="h-4 w-4" />
             </button>
+
+            {result && (
+              <div className="mt-4 space-y-3">
+                <div className="flex items-center justify-between">
+                  <div className="text-sm font-bold">
+                    {plan?.origin?.name} → {plan?.destination?.name}
+                  </div>
+                  {weather?.status === "AVAILABLE" && (
+                    <span className="chip">
+                      <CloudSun className="h-3 w-3 text-glacier" />
+                      {weather.condition}, {Math.round(weather.temperature_c)}°C
+                    </span>
+                  )}
+                </div>
+                <div className="space-y-2">
+                  {(plan?.options || []).map((opt: any) => (
+                    <div
+                      key={opt.mode}
+                      className={`flex items-center justify-between rounded-xl border p-3 transition ${
+                        opt.mode === plan?.best_mode
+                          ? "border-glacier/60 bg-glacier/10"
+                          : "border-[var(--border)] bg-[var(--bg)]"
+                      }`}
+                    >
+                      <div>
+                        <div className="flex items-center gap-2 text-xs font-bold">
+                          {opt.label}
+                          {opt.mode === plan?.best_mode && (
+                            <span className="rounded-full bg-glacier px-2 py-0.5 text-[9px] font-extrabold text-navy">
+                              BEST
+                            </span>
+                          )}
+                        </div>
+                        <div className="text-[11px] text-muted">{opt.note}</div>
+                      </div>
+                      <div className="text-right">
+                        <div className="font-mono text-sm font-bold text-glacier">{opt.fare_label}</div>
+                        <div className="text-[10px] text-muted">{opt.duration_label}</div>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+                <p className="text-[10px] text-muted">{result.notice}</p>
+              </div>
+            )}
           </motion.div>
         </div>
       </section>
-
-      {/* Core Innovation Strip */}
-      <section className="grid gap-4 md:grid-cols-3">
+      <Reveal>
+        <SectionHead
+          eyebrow="Travel intelligence"
+          title="Everything you need in one companion"
+          description="Plan with weather, protect every connection, recover from delays, capture travel documents."
+        />
+      </Reveal>
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         {[
-          {
-            icon: TrendingDown,
-            title: "OptionDecay & Last Safe Switch",
-            desc: "See the exact minute your cheaper backup expires — evaluated across +0 to +60 min using the real feasibility engine.",
-            href: "/intelligence",
-          },
-          {
-            icon: ShieldCheck,
-            title: "SignalTrust & FogCast",
-            desc: "Conflicting ETAs produce conservative arrival bounds instead of dangerous averages. Weather exposure stays separate from confirmed delays.",
-            href: "/command",
-          },
-          {
-            icon: CloudSnow,
-            title: "DecisionTwin & RescueKit",
-            desc: "Simulate +15m fog delays, gate changes, or sold-out seats without mutating your active journey. Ready fallback guidance when stranded.",
-            href: "/recovery",
-          },
-        ].map((card) => {
-          const Icon = card.icon;
-          return (
+          { href: "/command", title: "Command Centre", desc: "Live journey status, alerts, and recovery options.", accent: "from-glacier/20 to-electric/10" },
+          { href: "/intelligence", title: "Decision IQ", desc: "Risk scores, delay curves, and confidence.", accent: "from-electric/20 to-glacier/10" },
+          { href: "/recovery", title: "Recovery", desc: "DecisionTwin what-if simulator.", accent: "from-sand/20 to-coralrisk/10" },
+          { href: "/capture", title: "Smart Capture", desc: "OCR tickets and boarding passes.", accent: "from-glacier/20 to-sand/10" },
+        ].map((c, i) => (
+          <Reveal key={c.href} delay={i * 0.06}>
             <Link
-              key={card.title}
-              href={card.href}
-              className="card-surface group rounded-2xl p-6 transition hover:-translate-y-0.5 hover:border-glacier/50"
+              href={c.href}
+              className={`card-surface block rounded-2xl bg-gradient-to-br ${c.accent} p-5 transition hover:-translate-y-1 hover:border-glacier/40`}
             >
-              <div className="mb-3 inline-flex rounded-xl bg-glacier/15 p-2.5 text-glacier">
-                <Icon className="h-5 w-5" />
+              <div className="text-base font-bold">{c.title}</div>
+              <p className="mt-1.5 text-xs text-muted">{c.desc}</p>
+              <div className="mt-4 inline-flex items-center gap-1 text-xs font-bold text-glacier">
+                Open <ArrowRight className="h-3.5 w-3.5" />
               </div>
-              <h3 className="text-base font-bold group-hover:text-glacier transition">{card.title}</h3>
-              <p className="mt-2 text-xs leading-relaxed text-slate-600 dark:text-mist/85">{card.desc}</p>
             </Link>
-          );
-        })}
-      </section>
+          </Reveal>
+        ))}
+      </div>
 
-      {/* 3 Deterministic Demo Journeys */}
       <section className="space-y-4">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div>
-            <h2 className="text-xl font-bold tracking-tight">Interactive Disruption Demos</h2>
-            <p className="text-xs text-slate-500 dark:text-mist/80">
-              All three journeys share one canonical decision engine with explicit <span className="font-mono">SIMULATED</span> tagging.
-            </p>
+        <Reveal>
+          <div className="flex flex-wrap items-end justify-between gap-4">
+            <SectionHead
+              eyebrow="Curated escapes"
+              title="Featured global destinations"
+              description="Cinematic starter catalog with live Open-Meteo weather. Fares and hours are estimates."
+            />
+            <Link href="/explore" className="btn btn-outline px-4 py-2 text-xs">
+              Explore all <ArrowRight className="h-3.5 w-3.5" />
+            </Link>
           </div>
-          <DataModeChip mode="SIMULATED" />
-        </div>
-
-        <div className="grid gap-4 md:grid-cols-3">
-          {[
-            {
-              id: "demo-in-winter-rail",
-              tag: "Demo A · Primary",
-              title: "Lucknow → Kanpur → New Delhi",
-              subtitle: "Winter fog railway disruption, conflicting ETAs, platform change, OptionDecay, Hindi voice.",
-              accent: "from-teal-500/20 to-blue-600/10",
-            },
-            {
-              id: "demo-intl-flight",
-              tag: "Demo B · International",
-              title: "London LHR → Frankfurt → Zurich",
-              subtitle: "Snow de-icing delay, GMT→CET timezone rollover, Schengen transfer bounds & ICE rail backup.",
-              accent: "from-blue-500/20 to-indigo-600/10",
-            },
-            {
-              id: "demo-multimodal-swiss",
-              tag: "Demo C · Multimodal Tourism",
-              title: "Zurich → Lucerne → Interlaken",
-              subtitle: "Train + Coach + Lakeside Taxi with weather-aware viewpoint deadline impact.",
-              accent: "from-cyan-500/20 to-emerald-600/10",
-            },
-          ].map((d) => (
-            <button
-              key={d.id}
-              onClick={() => launchDemo(d.id, "/command")}
-              className={`card-surface rounded-2xl bg-gradient-to-br ${d.accent} p-5 text-left transition hover:-translate-y-0.5 hover:border-electric/60`}
-            >
-              <span className="text-[11px] font-bold uppercase tracking-wider text-glacier">{d.tag}</span>
-              <h3 className="mt-1.5 text-base font-bold">{d.title}</h3>
-              <p className="mt-1.5 text-xs leading-relaxed text-slate-600 dark:text-mist/85">{d.subtitle}</p>
-              <div className="mt-4 inline-flex items-center gap-1 text-xs font-semibold text-electric dark:text-frost">
-                Open Command Centre <ArrowRight className="h-3.5 w-3.5" />
-              </div>
-            </button>
-          ))}
-        </div>
-      </section>
-
-      {/* Featured Global Destinations */}
-      <section className="space-y-4">
-        <div className="flex items-center justify-between">
-          <div>
-            <h2 className="text-xl font-bold tracking-tight">Featured Global Destinations</h2>
-            <p className="text-xs text-slate-500 dark:text-mist/80">
-              Curated starter catalog with real Open-Meteo coordinates. No fabricated live opening hours or fares.
-            </p>
-          </div>
-          <Link href="/explore" className="text-xs font-semibold text-glacier hover:underline">
-            Explore all destinations →
-          </Link>
-        </div>
-
+        </Reveal>
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {featured.map((d) => (
-            <Link
-              key={d.id}
-              href={`/explore?dest=${d.id}`}
-              className="group overflow-hidden rounded-2xl border border-[var(--border)] bg-[var(--surface)] transition hover:-translate-y-0.5 hover:shadow-lg"
-            >
-              <div className={`h-28 bg-gradient-to-br ${d.image_gradient} p-4 flex flex-col justify-between text-white`}>
-                <div className="flex items-center justify-between">
-                  <span className="rounded-full bg-black/35 px-2.5 py-0.5 text-[10px] font-semibold backdrop-blur">
-                    {d.country}
-                  </span>
-                  <span className="rounded-full bg-black/35 px-2.5 py-0.5 text-[10px] font-semibold backdrop-blur">
-                    {d.budget_tier}
-                  </span>
-                </div>
-                <div className="text-lg font-bold leading-tight">{d.name}</div>
-              </div>
-              <div className="p-4">
-                <p className="line-clamp-2 text-xs text-slate-600 dark:text-mist/85">{d.description}</p>
-                <div className="mt-3 flex items-center justify-between text-[11px] text-slate-500 dark:text-mist/70">
-                  <span>Best: {d.best_season}</span>
-                  <span className="font-mono font-semibold text-glacier">~₹{d.estimated_daily_cost.INR}/day*</span>
-                </div>
-              </div>
-            </Link>
+          {featured.map((d, i) => (
+            <Reveal key={d.id} delay={i * 0.05}>
+              <DestinationCard dest={d} />
+            </Reveal>
           ))}
         </div>
       </section>
+
+      <Reveal>
+        <div className="card-surface flex flex-wrap items-center justify-between gap-4 rounded-3xl p-6">
+          <div>
+            <div className="eyebrow mb-1.5">Demo journey</div>
+            <h3 className="font-display text-2xl tracking-tight">Winter rail connection under pressure</h3>
+            <p className="mt-1.5 max-w-xl text-xs text-muted">
+              A deterministic multimodal itinerary with a risky transfer. Inject delays, platform changes, and recovery options.
+            </p>
+          </div>
+          <button
+            onClick={() => launchDemo("demo-in-winter-rail", "/command")}
+            className="btn btn-primary px-5 py-3"
+          >
+            <Zap className="h-4 w-4" />
+            Launch demo
+          </button>
+        </div>
+      </Reveal>
     </div>
   );
 }

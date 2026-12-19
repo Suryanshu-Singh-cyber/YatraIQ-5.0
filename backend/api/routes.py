@@ -31,6 +31,7 @@ from backend.schemas.models import (
 )
 from backend.services.ocr import extract_text_from_image, get_ocr_status, parse_announcement_text
 from backend.services.tourism import generate_itinerary, get_destination, list_destinations
+from backend.services.trip_planner import analyze_conversation, build_planner_result
 from backend.services.weather import fetch_weather
 from backend.services.sarvam import SarvamError, sarvam_configured, synthesize_speech, transcribe_audio
 from backend.storage.db import db
@@ -403,6 +404,43 @@ async def weather_lookup(
 # Tourism & AI Trip Architect
 # ---------------------------------------------------------------------------
 
+@router.get("/trip/compare")
+async def trip_compare(
+    origin: str,
+    destination: str,
+    budget: Optional[float] = None,
+    mode: Optional[str] = None,
+    language: str = "en",
+) -> dict[str, Any]:
+    """Deterministic multi-modal route comparison (train, flight, bus, car) with live weather."""
+    message = f"I want to go from {origin} to {destination}"
+    if mode in {"train", "flight", "bus", "car"}:
+        message += f", which is best option {mode}"
+    message += f", budget under {int(budget)} rupees per person" if budget else ", no limit"
+    analysis = analyze_conversation(message, [], language)
+    if not analysis.get("handled") or analysis.get("stage") != "ready":
+        raise HTTPException(
+            status_code=404,
+            detail="No route found. Use two Indian cities from the YatraIQ network, for example Delhi and Lucknow.",
+        )
+    dest = analysis.get("destination")
+    weather = None
+    if dest:
+        try:
+            weather = await fetch_weather(dest["lat"], dest["lon"], location_name=dest["name"])
+        except Exception:
+            weather = None
+    result = build_planner_result(analysis, weather=weather, language=language)
+    return {
+        "plan": result.get("plan"),
+        "reply": result.get("reply"),
+        "quick_replies": result.get("quick_replies", []),
+        "stage": result.get("stage"),
+        "data_mode": DataMode.ESTIMATED.value,
+        "notice": "Fares and durations are ESTIMATED. Weather is live from Open-Meteo.",
+    }
+
+
 @router.get("/tourism/destinations")
 def tourism_destinations(category: Optional[str] = None, q: Optional[str] = None) -> dict[str, Any]:
     return {
@@ -494,7 +532,6 @@ async def ai_chat(req: ChatRequest) -> dict[str, Any]:
         obs,
         language=req.language,
         history=req.history,
-        voice_mode=req.voice_mode,
         session_id=req.session_id,
     )
 
@@ -512,7 +549,6 @@ async def ai_chat_stream(req: ChatRequest) -> StreamingResponse:
         obs,
         language=req.language,
         history=req.history,
-        voice_mode=req.voice_mode,
         session_id=req.session_id,
     )
 
@@ -566,8 +602,8 @@ async def voice_stt(
         return await run_in_threadpool(
             transcribe_audio,
             audio,
-            file.filename or "recording.webm",
-            file.content_type or "audio/webm",
+            file.filename or "recording.wav",
+            file.content_type or "audio/wav",
             language_code,
             mode,
         )

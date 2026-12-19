@@ -5,6 +5,7 @@ import { Share2, Trash2 } from "lucide-react";
 import { api } from "@/lib/api";
 import { useYatraStore } from "@/lib/store";
 import { DataModeChip, SectionCard, StatusBadge } from "@/components/Badges";
+import { PageIntro, Reveal } from "@/components/ui/Premium";
 
 export default function TripsPage() {
   const { journeys, journey, setActiveJourneyId, lastSyncedAt, setToast } = useYatraStore();
@@ -57,13 +58,18 @@ export default function TripsPage() {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-extrabold tracking-tight">My Trips & Passenger Profile</h1>
-        <p className="text-xs text-slate-500 dark:text-mist/80">
-          Persisted locally in SQLite. Minimal personal data collected. Offline Shield snapshot cached at{" "}
-          <span className="font-mono">{lastSyncedAt ? new Date(lastSyncedAt).toLocaleTimeString() : "not yet"}</span>.
-        </p>
-      </div>
+      <Reveal>
+        <PageIntro
+          eyebrow="My trips"
+          title="My Trips & Passenger Profile"
+          description={
+            <>
+              Persisted locally in SQLite. Minimal personal data collected. Offline Shield snapshot cached at{" "}
+              <span className="font-mono">{lastSyncedAt ? new Date(lastSyncedAt).toLocaleTimeString() : "not yet"}</span>.
+            </>
+          }
+        />
+      </Reveal>
 
       <div className="grid gap-6 lg:grid-cols-2">
         <SectionCard title="Active & Demo Journeys" subtitle="Click any journey to make it active">

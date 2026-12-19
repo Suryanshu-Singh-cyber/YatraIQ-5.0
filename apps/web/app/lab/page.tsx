@@ -6,6 +6,7 @@ import { Play, RefreshCw } from "lucide-react";
 import { api } from "@/lib/api";
 import { useYatraStore } from "@/lib/store";
 import { SectionCard, StatusBadge } from "@/components/Badges";
+import { PageIntro, Reveal } from "@/components/ui/Premium";
 
 export default function LabPage() {
   const { journey, history, alerts, refreshActive, setToast } = useYatraStore();
@@ -67,31 +68,31 @@ export default function LabPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-extrabold tracking-tight">Intelligence Lab — Verification & Proof</h1>
-          <p className="text-xs text-slate-500 dark:text-mist/80">
-            Real executed test metrics, AWS/Ollama/OCR status, Evidence Ledger, and point-ETA baseline benchmark.
-          </p>
-        </div>
-        <div className="flex gap-2">
-          <button
-            onClick={handleRunBenchmark}
-            disabled={runningBench}
-            className="inline-flex items-center gap-1.5 rounded-xl bg-glacier px-4 py-2 text-xs font-bold text-navy hover:brightness-110 disabled:opacity-60"
-          >
-            <Play className="h-3.5 w-3.5" />
-            {runningBench ? "Running…" : "Re-run Benchmark"}
-          </button>
-          <button
-            onClick={loadStatus}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-[var(--border)] px-3 py-2 text-xs font-semibold hover:bg-white/5"
-          >
-            <RefreshCw className="h-3.5 w-3.5" /> Refresh
-          </button>
-        </div>
-      </div>
-
+      <Reveal>
+        <PageIntro
+          eyebrow="Intelligence lab"
+          title="Intelligence Lab — Verification & Proof"
+          description="Real executed test metrics, AWS/Ollama/OCR status, Evidence Ledger, and point-ETA baseline benchmark."
+          right={
+            <div className="flex gap-2">
+              <button
+                onClick={handleRunBenchmark}
+                disabled={runningBench}
+                className="inline-flex items-center gap-1.5 rounded-xl bg-glacier px-4 py-2 text-xs font-bold text-navy hover:brightness-110 disabled:opacity-60"
+              >
+                <Play className="h-3.5 w-3.5" />
+                {runningBench ? "Running…" : "Re-run Benchmark"}
+              </button>
+              <button
+                onClick={loadStatus}
+                className="inline-flex items-center gap-1.5 rounded-xl border border-[var(--border)] px-3 py-2 text-xs font-semibold hover:bg-white/5"
+              >
+                <RefreshCw className="h-3.5 w-3.5" /> Refresh
+              </button>
+            </div>
+          }
+        />
+      </Reveal>
       {/* System Health Cards */}
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <SectionCard title="API Health">

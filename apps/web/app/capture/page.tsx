@@ -5,6 +5,7 @@ import { Camera, CheckCircle2, FileText, UploadCloud } from "lucide-react";
 import { API_BASE, api } from "@/lib/api";
 import { useYatraStore } from "@/lib/store";
 import { DataModeChip, SectionCard, StatusBadge } from "@/components/Badges";
+import { PageIntro, Reveal } from "@/components/ui/Premium";
 
 export default function SmartCapturePage() {
   const { journey, refreshActive, setToast } = useYatraStore();
@@ -93,15 +94,14 @@ export default function SmartCapturePage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-extrabold tracking-tight">Smart Capture — AnnouncementLens 2.0</h1>
-          <p className="text-xs text-slate-500 dark:text-mist/80">
-            Upload a board/ticket photo or type an announcement. Only user-confirmed valid observations update the active journey.
-          </p>
-        </div>
-        {ocrStatus && <StatusBadge status={ocrStatus.mode} />}
-      </div>
+      <Reveal>
+        <PageIntro
+          eyebrow="Smart capture"
+          title="Smart Capture — AnnouncementLens 2.0"
+          description="Upload a board/ticket photo or type an announcement. Only user-confirmed valid observations update the active journey."
+          right={ocrStatus && <StatusBadge status={ocrStatus.mode} />}
+        />
+      </Reveal>
 
       <div className="grid gap-6 lg:grid-cols-2">
         {/* Left: Input & Preview */}

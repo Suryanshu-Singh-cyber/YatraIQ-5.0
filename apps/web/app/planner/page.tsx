@@ -5,6 +5,7 @@ import { Calendar, CloudSnow, Sparkles, Trash2 } from "lucide-react";
 import { api } from "@/lib/api";
 import { useYatraStore } from "@/lib/store";
 import { DataModeChip, SectionCard, StatusBadge } from "@/components/Badges";
+import { PageIntro, Reveal } from "@/components/ui/Premium";
 
 export default function PlannerPage() {
   const { setToast } = useYatraStore();
@@ -76,17 +77,17 @@ export default function PlannerPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div>
-          <h1 className="text-2xl font-extrabold tracking-tight">AI Trip Architect</h1>
-          <p className="text-xs text-slate-500 dark:text-mist/80">
-            Weather-aware, budget-split multimodal itinerary builder. Suggestions are clearly marked as estimates.
-          </p>
-        </div>
-        <DataModeChip mode="ESTIMATED" />
-      </div>
+      <Reveal>
+        <PageIntro
+          eyebrow="AI trip architect"
+          title="Design your journey"
+          description="Weather-aware, budget-split multimodal itinerary builder. Suggestions are clearly marked as estimates."
+          right={<DataModeChip mode="ESTIMATED" />}
+        />
+      </Reveal>
 
-      <SectionCard title="Design Your Journey">
+      <Reveal>
+        <SectionCard title="Design Your Journey">
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
           <label className="text-xs">
             Origin
@@ -161,6 +162,7 @@ export default function PlannerPage() {
           </button>
         </div>
       </SectionCard>
+      </Reveal>
 
       {generated && (
         <div className="space-y-4">
@@ -215,7 +217,7 @@ export default function PlannerPage() {
       )}
 
       {savedList.length > 0 && (
-        <SectionCard title="Saved Itineraries" subtitle="Persisted locally in SQLite">
+          <SectionCard title="Saved Itineraries" subtitle="Persisted locally in SQLite">
           <div className="grid gap-3 md:grid-cols-2">
             {savedList.map((it) => (
               <div key={it.id} className="flex items-center justify-between rounded-xl border border-[var(--border)] bg-[var(--bg)] p-3.5 text-xs">
