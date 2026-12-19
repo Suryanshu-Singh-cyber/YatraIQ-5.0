@@ -42,22 +42,30 @@
 - [x] Submission write-up prepared
 - [x] 2:45 demo video script prepared
 
+## Public hosting
+
+- [x] Public GitHub repository: `https://github.com/Suryanshu-Singh-cyber/YatraIQ-5.0`
+- [x] Vercel duplicate path fix pushed on `main` (commit `7fc3543`): root `vercel.json` removed, `apps/web/vercel.json` added
+- [x] Render backend deployed: `https://yatraiq-5-0.onrender.com`
+- [x] Render `GET /api/health` returns 200
+- [x] Render `GET /api/ocr/status` returns 200
+- [ ] Deploy frontend on Vercel from the dashboard (Root Directory `apps/web`, Install `npm install`, Build `npm run build`, env `BACKEND_URL=https://yatraiq-5-0.onrender.com`)
+- [ ] Set Render env `CORS_ORIGINS=<Vercel production URL>` after frontend deploy
+- [ ] Test deployed frontend URL from a separate browser session
+
 ## Needs user action before final submission
 
-- [ ] Approve public GitHub publication and sign in to GitHub
-- [ ] Create public GitHub repository and push `main`
-- [ ] Sign in to a free host (Render for backend, Vercel for frontend) or provide deploy tokens
-- [ ] Set backend env: `SARVAM_API_KEY`, `PUBLIC_DEMO_MODE=true`, `DATABASE_PATH=/tmp/yatraiq.db`, `CORS_ORIGINS=<frontend URL>`
-- [ ] Set frontend env: `BACKEND_URL=<backend HTTPS URL>`
-- [ ] Test deployed URL from a separate browser session
+- [ ] Deploy frontend on Vercel from the dashboard
+- [ ] Set Render env `CORS_ORIGINS` to the Vercel URL
 - [ ] Record 2:45 video using `docs/DEMO_VIDEO_SCRIPT.md`
 - [ ] Upload video and paste public URLs into the submission form
-- [ ] Add actual GitHub, deployed app, and video URLs to README/submission
+- [ ] Add Vercel app URL and video URL to README/submission
 
 ## Final submission fields
 
-- **Deployed app URL:** pending account sign-in
-- **Public GitHub URL:** pending GitHub authentication and approval
+- **Deployed backend URL:** `https://yatraiq-5-0.onrender.com` (verified)
+- **Deployed app URL:** pending Vercel dashboard deploy
+- **Public GitHub URL:** `https://github.com/Suryanshu-Singh-cyber/YatraIQ-5.0`
 - **Video URL:** pending recording
 - **AI disclosure:** Devin, ChatGPT, Antigravity, FreeBuff
 - **AWS claim:** local AWS SAM verified; cloud not deployed

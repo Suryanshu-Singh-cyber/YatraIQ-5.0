@@ -125,12 +125,24 @@ Copy `.env.example` to `.env`. Important values:
 
 ## Public deployment
 
-The repository includes `render.yaml` for the FastAPI backend and `vercel.json` for the Next.js frontend. The frontend calls same-origin `/api/*`; Next.js rewrites those calls to the server-side `BACKEND_URL`. The browser never calls `localhost` in production.
+The repository includes `render.yaml` for the FastAPI backend and `apps/web/vercel.json` for the Next.js frontend. The frontend calls same-origin `/api/*`; Next.js rewrites those calls to the server-side `BACKEND_URL`. The browser never calls `localhost` in production.
+
+Live backend: `https://yatraiq-5-0.onrender.com` (`GET /api/health` returns 200).
 
 Required deployment settings:
 
 - Backend: `SARVAM_API_KEY` (server-side only), `PUBLIC_DEMO_MODE=true`, `DATABASE_PATH=/tmp/yatraiq.db`, `ENABLE_OLLAMA=false`, `ENABLE_BEDROCK=false`, `AWS_MODE=false`, `CORS_ORIGINS=<frontend URL>`.
-- Frontend: `BACKEND_URL=<backend HTTPS URL>`.
+- Frontend: `BACKEND_URL=https://yatraiq-5-0.onrender.com`.
+
+Vercel dashboard settings (browser deploy):
+
+- Root Directory: `apps/web`
+- Framework Preset: `Next.js`
+- Install Command: `npm install`
+- Build Command: `npm run build`
+- Output Directory: `.next` (default)
+- Environment variable: `BACKEND_URL=https://yatraiq-5-0.onrender.com` for Production
+- Do not set a Root Directory prefix in commands. `apps/web/vercel.json` has no path prefix.
 
 Free-host limitations:
 
