@@ -1,0 +1,82 @@
+== YatraIQ 5.1 local AWS verification 2026-12-19T19:32:17.716447+00:00 ==
+$ sam validate --template-file template.yaml --region ap-south-1
+C:\Projects\YatraIQ_5.0\template.yaml is a valid SAM Template. This is according to basic SAM Validation, for additional validation, please run with "--lint" option
+[exit 0]
+$ sam local invoke YatraIQHealthFunction --event events/health.json --env-vars events/local-env.json --parameter-overrides Stage=dev
+{"statusCode": 200, "headers": {"Content-Type": "application/json"}, "body": "{\"status\": \"ok\", \"service\": \"yatraiq-lambda\", \"engine\": \"canonical-v5\"}"}No current session found, using default AWS::AccountId
+Invoking backend.handlers.aws_lambda.health_handler (python3.13)
+Local image is up-to-date
+Using local image: public.ecr.aws/lambda/python:3.13-rapid-x86_64.
+
+Mounting C:\Projects\YatraIQ_5.0\.aws-sam\build\YatraIQHealthFunction as /var/task:ro,delegated, inside runtime container
+SAM_CONTAINER_ID: 172403820be22dc860969ca2dff4d9ca801a9f6d6a0c787cadf0bb4d56bc695b
+START RequestId: a0b6d065-2f3b-4c8c-bbc3-2b7f0094ad4b Version: $LATEST
+END RequestId: a0b6d065-2f3b-4c8c-bbc3-2b7f0094ad4b
+REPORT RequestId: a0b6d065-2f3b-4c8c-bbc3-2b7f0094ad4b	Init Duration: 0.07 ms	Duration: 3360.97 ms	Billed Duration: 3361 ms	Memory Size: 512 MB	Max Memory Used: 512 MB
+[exit 0]
+[invoke YatraIQHealthFunction] status=200 correlation_id=None
+$ sam local invoke YatraIQRiskFunction --event events/risk.json --env-vars events/local-env.json --parameter-overrides Stage=dev
+iction near Unnao; ETA slipped to 07:38 IST.\"}], \"rejected\": []}, \"option_decay\": {\"offsets_minutes\": [0, 5, 10, 15, 20, 30, 60], \"points\": [{\"offset_minutes\": 0, \"label\": \"Now\", \"at_time\": \"2026-01-15T06:40:00+05:30\", \"remaining_count\": 3, \"expired_count\": 0, \"expired_ids\": [], \"cheapest_remaining_cost\": 1450.0, \"extra_cost_if_waiting\": 0.0, \"best_remaining_id\": \"alt-in-vande\", \"best_remaining_title\": \"Vande Bharat Fast Rail (CNB \\u2192 NDLS)\", \"currency\": \"INR\", \"deadline_safe\": true}, {\"offset_minutes\": 5, \"label\": \"+5m\", \"at_time\": \"2026-01-15T06:45:00+05:30\", \"remaining_count\": 3, \"expired_count\": 0, \"expired_ids\": [], \"cheapest_remaining_cost\": 1450.0, \"extra_cost_if_waiting\": 0.0, \"best_remaining_id\": \"alt-in-vande\", \"best_remaining_title\": \"Vande Bharat Fast Rail (CNB \\u2192 NDLS)\", \"currency\": \"INR\", \"deadline_safe\": true}, {\"offset_minutes\": 10, \"label\": \"+10m\", \"at_time\": \"2026-01-15T06:50:00+05:30\", \"remaining_count\": 3, \"expired_count\": 0, \"expired_ids\": [], \"cheapest_remaining_cost\": 1450.0, \"extra_cost_if_waiting\": 0.0, \"best_remaining_id\": \"alt-in-vande\", \"best_remaining_title\": \"Vande Bharat Fast Rail (CNB \\u2192 NDLS)\", \"currency\": \"INR\", \"deadline_safe\": true}, {\"offset_minutes\": 15, \"label\": \"+15m\", \"at_time\": \"2026-01-15T06:55:00+05:30\", \"remaining_count\": 3, \"expired_count\": 1, \"expired_ids\": [\"alt-in-unreachable\"], \"cheapest_remaining_cost\": 1450.0, \"extra_cost_if_waiting\": 0.0, \"best_remaining_id\": \"alt-in-vande\", \"best_remaining_title\": \"Vande Bharat Fast Rail (CNB \\u2192 NDLS)\", \"currency\": \"INR\", \"deadline_safe\": true}, {\"offset_minutes\": 20, \"label\": \"+20m\", \"at_time\": \"2026-01-15T07:00:00+05:30\", \"remaining_count\": 3, \"expired_count\": 1, \"expired_ids\": [\"alt-in-unreachable\"], \"cheapest_remaining_cost\": 1450.0, \"extra_cost_if_waiting\": 0.0, \"best_remaining_id\": \"alt-in-vande\", \"best_remaining_title\": \"Vande Bharat Fast Rail (CNB \\u2192 NDLS)\", \"currency\": \"INR\", \"deadline_safe\": true}, {\"offset_minutes\": 30, \"label\": \"+30m\", \"at_time\": \"2026-01-15T07:10:00+05:30\", \"remaining_count\": 3, \"expired_count\": 1, \"expired_ids\": [\"alt-in-unreachable\"], \"cheapest_remaining_cost\": 1450.0, \"extra_cost_if_waiting\": 0.0, \"best_remaining_id\": \"alt-in-vande\", \"best_remaining_title\": \"Vande Bharat Fast Rail (CNB \\u2192 NDLS)\", \"currency\": \"INR\", \"deadline_safe\": true}, {\"offset_minutes\": 60, \"label\": \"+60m\", \"at_time\": \"2026-01-15T07:40:00+05:30\", \"remaining_count\": 1, \"expired_count\": 4, \"expired_ids\": [\"alt-in-vande\", \"alt-in-bus\", \"alt-in-taxi\", \"alt-in-unreachable\"], \"cheapest_remaining_cost\": 5850.0, \"extra_cost_if_waiting\": 4400.0, \"best_remaining_id\": \"alt-in-flight\", \"best_remaining_title\": \"Domestic Flight (KNU \\u2192 DEL)\", \"currency\": \"INR\", \"deadline_safe\": true}], \"base_cheapest_cost\": 1450.0, \"first_cost_jump\": {\"at_offset_minutes\": 60, \"extra_cost\": 4400.0, \"currency\": \"INR\"}, \"summary\": \"Waiting 60 min increases cheapest remaining option by +4400 INR.\"}, \"recovery_feasible_count\": 3, \"alerts_count\": 2, \"latency_ms\": 17.21}"}No current session found, using default AWS::AccountId
+Invoking backend.handlers.aws_lambda.risk_handler (python3.13)
+Local image is up-to-date
+Using local image: public.ecr.aws/lambda/python:3.13-rapid-x86_64.
+
+Mounting C:\Projects\YatraIQ_5.0\.aws-sam\build\YatraIQRiskFunction as /var/task:ro,delegated, inside runtime container
+SAM_CONTAINER_ID: 00f6fa79c0dedbb10897515f30f9149b1fa5a06985806d58f6f996473a53288a
+START RequestId: bc1e6f01-0b0e-4c5b-b25c-660f0ca10b9e Version: $LATEST
+END RequestId: bc1e6f01-0b0e-4c5b-b25c-660f0ca10b9e
+REPORT RequestId: bc1e6f01-0b0e-4c5b-b25c-660f0ca10b9e	Init Duration: 0.06 ms	Duration: 3114.94 ms	Billed Duration: 3115 ms	Memory Size: 512 MB	Max Memory Used: 512 MB
+[exit 0]
+[invoke YatraIQRiskFunction] status=200 correlation_id=bc86bc385e
+$ sam local invoke YatraIQMonitorFunction --event events/monitor.json --env-vars events/local-env.json --parameter-overrides Stage=dev
+{"statusCode": 200, "headers": {"Content-Type": "application/json"}, "body": "{\"correlation_id\": \"sam-local-demo\", \"journey_id\": \"demo-in-winter-rail\", \"connection_status\": \"UNCERTAIN\", \"waitwise_action\": \"WAIT_AND_RECHECK\", \"headline\": \"Connection uncertain due to conflicting/stale ETA \\u2014 recheck source before switching.\", \"dynamodb\": {\"status\": \"SKIPPED_LOCAL_MODE\", \"persisted\": false}, \"sns_results\": [{\"status\": \"SKIPPED_LOCAL_MODE\", \"accepted_by_sns\": false, \"note\": \"Local mode active \\u2014 alert persisted in SQLite only (no SNS topic configured).\"}, {\"status\": \"SKIPPED_LOCAL_MODE\", \"accepted_by_sns\": false, \"note\": \"Local mode active \\u2014 alert persisted in SQLite only (no SNS topic configured).\"}], \"latency_ms\": 17.31}"}No current session found, using default AWS::AccountId
+Invoking backend.handlers.aws_lambda.monitor_handler (python3.13)
+Local image is up-to-date
+Using local image: public.ecr.aws/lambda/python:3.13-rapid-x86_64.
+
+Mounting C:\Projects\YatraIQ_5.0\.aws-sam\build\YatraIQMonitorFunction as /var/task:ro,delegated, inside runtime container
+SAM_CONTAINER_ID: 119b083824bd265ca35ad1bda73251dc65c391c6325bd39af12ad4c419204d2d
+START RequestId: 09a0556a-533a-466a-95e4-3449be5c4730 Version: $LATEST
+END RequestId: 09a0556a-533a-466a-95e4-3449be5c4730
+REPORT RequestId: 09a0556a-533a-466a-95e4-3449be5c4730	Init Duration: 0.06 ms	Duration: 3393.56 ms	Billed Duration: 3394 ms	Memory Size: 512 MB	Max Memory Used: 512 MB
+[exit 0]
+[invoke YatraIQMonitorFunction] status=200 correlation_id=sam-local-demo
+[start-api GET /health] 200 {"status": "ok", "service": "yatraiq-lambda", "engine": "canonical-v5"}
+[start-api POST /assess] 200 status=UNCERTAIN action=WAIT_AND_RECHECK
+jects\YatraIQ_5.0\.aws-sam\build\YatraIQHealthFunction as /var/task:ro,delegated, inside runtime container
+SAM_CONTAINER_ID: 219926f28e662d0880c6d075ae250e7b02817d63b8007d0d67a1388c36a348f5
+START RequestId: 9e4a32cf-bf92-4353-b480-d204dbec7aa3 Version: $LATEST
+END RequestId: 9e4a32cf-bf92-4353-b480-d204dbec7aa3
+REPORT RequestId: 9e4a32cf-bf92-4353-b480-d204dbec7aa3	Init Duration: 0.06 ms	Duration: 2872.01 ms	Billed Duration: 2873 ms	Memory Size: 512 MB	Max Memory Used: 512 MB	
+
+2026-12-20 01:07:18 127.0.0.1 - - [20/Dec/2026 01:07:18] "GET /health HTTP/1.1" 200 -
+Invoking backend.handlers.aws_lambda.health_handler (python3.13)
+Using local image: public.ecr.aws/lambda/python:3.13-rapid-x86_64.
+
+Mounting C:\Projects\YatraIQ_5.0\.aws-sam\build\YatraIQHealthFunction as /var/task:ro,delegated, inside runtime container
+SAM_CONTAINER_ID: cd10a4c618b9f1728afa8ef89bb2f331c8680ffff839da128ceda9aef848e950
+START RequestId: a19779ca-c602-4661-9490-c8c27c50cca1 Version: $LATEST
+END RequestId: a19779ca-c602-4661-9490-c8c27c50cca1
+REPORT RequestId: a19779ca-c602-4661-9490-c8c27c50cca1	Init Duration: 0.18 ms	Duration: 2690.35 ms	Billed Duration: 2691 ms	Memory Size: 512 MB	Max Memory Used: 512 MB	
+
+2026-12-20 01:07:24 127.0.0.1 - - [20/Dec/2026 01:07:24] "GET /health HTTP/1.1" 200 -
+Invoking backend.handlers.aws_lambda.risk_handler (python3.13)
+Using local image: public.ecr.aws/lambda/python:3.13-rapid-x86_64.
+
+Mounting C:\Projects\YatraIQ_5.0\.aws-sam\build\YatraIQRiskFunction as /var/task:ro,delegated, inside runtime container
+SAM_CONTAINER_ID: 213ead5c00b8d97a70e034c9552f8844862698216cee396c4c4572357ef3529f
+START RequestId: 38ebccab-2a17-4308-ae62-63682cd4ecda Version: $LATEST
+END RequestId: 38ebccab-2a17-4308-ae62-63682cd4ecda
+REPORT RequestId: 38ebccab-2a17-4308-ae62-63682cd4ecda	Init Duration: 0.05 ms	Duration: 2828.74 ms	Billed Duration: 2829 ms	Memory Size: 512 MB	Max Memory Used: 512 MB	
+
+2026-12-20 01:07:30 127.0.0.1 - - [20/Dec/2026 01:07:30] "POST /assess HTTP/1.1" 200 -
+
+$ docker rm -f yatraiq-ddb-local
+
+[exit 0]
+$ docker run -d --name yatraiq-ddb-local -p 8001:8000 amazon/dynamodb-local
+35b02d27fd98753535c0ecd49bf59067b038374615742eaeb31ea42b65f6852a
+[exit 0]
+[dynamodb-local skipped/error] ParamValidationError: Parameter validation failed:
+Invalid type for parameter Key.pk, value: JOURNEY#demo-in-winter-rail, type: <class 'str'>, valid types: <class 'dict'>
+Invalid type for parameter Key.sk, value: DECISION#REV#000001, type: <class 'str'>, valid types: <class 'dict'>

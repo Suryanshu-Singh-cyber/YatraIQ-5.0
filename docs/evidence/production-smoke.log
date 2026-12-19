@@ -1,0 +1,18 @@
+== Production browser verification 2026-12-19T19:48:40.055646+00:00 ==
+non-demo journey guard: 403
+backend ocr status: mode=TYPED_FALLBACK_ONLY browser_fallback=tesseract.js
+backend ai: mode=SARVAM_AI sarvam_configured=True strands_pkg=True strands_active=False tools=11
+home h1: A delayed train should not ruin your entire journey.
+CTA count: 1
+demo inject: OK (Rev 2)
+capture textarea initially empty: True
+hosted OCR: OK in 8.8s | OCR engine: browser-tesseract-js · English + Hindi where available. OCR text is untrusted until you 
+ocr text sample: KANPUR CENTRAL (CNB) — RAIL DISPLAY [SYNTHETIC DEMO] / EE NO: 12419 GOMTI EXPRESS /  / STATION: CNB PLATFORM: PF 9 /  / STATUS: DELAYED BY 35 MIN (DEN
+filled inputs: ["C:\\fakepath\\sample_train_announcement.png", "12419", "PF 9", "35"]
+confirm revision: 2 -> 3 | status: UNCERTAIN
+command ripple graph + Change Watch: True
+recovery RescueKit: OK
+assistant evidence panel: Agent mode=True | Sarvam engine visible=True
+shared page: OK
+page errors: []
+== production smoke complete ==

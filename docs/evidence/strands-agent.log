@@ -1,0 +1,44 @@
+== YatraIQ 5.1 Strands agent evidence 2026-12-19T19:34:44.477755+00:00 ==
+sdk_available: True | package: True | active: True | provider: OllamaModel:llama3.2:3b
+{
+  "question": "Kya mujhe abhi doosri train leni chahiye?",
+  "language": "hinglish",
+  "elapsed_s": 61.1,
+  "engine": "STRANDS:OllamaModel:llama3.2:3b",
+  "reply": "Dusra train leni chahiye, kyunki aapki sabse kam aavashyakata 8 minute ki hai, aur aapki sabse badi avashyakta -20 minute ki hai. Isliye, aapki sabse acchi vikalp hai ki aap doosri train mein utarne ki koshish karein.",
+  "agent_evidence": {
+    "agent_mode": "STRANDS_AGENTS_SDK",
+    "provider": "OllamaModel (strands.models.ollama)",
+    "model": "llama3.2:3b",
+    "tools_executed": [
+      "assess_connection_risk"
+    ],
+    "max_tool_calls": 4,
+    "elapsed_ms": 61138.4,
+    "result_summary": "Dusra train leni chahiye, kyunki aapki sabse kam aavashyakata 8 minute ki hai, aur aapki sabse badi avashyakta -20 minute ki hai. Isliye, aapki sabse acchi vikalp hai ki aap doosri train mein utarne ki koshish karein.",
+    "data_freshness": "MIXED_CONFLICTING_SOURCES",
+    "recommendation_explanation": "Connection uncertain due to conflicting/stale ETA — recheck source before switching.",
+    "executed_at": "2026-01-15T06:40:00+05:30"
+  }
+}
+{
+  "question": "Should I wait 20 minutes or switch now?",
+  "language": "en",
+  "elapsed_s": 35.9,
+  "engine": "STRANDS:OllamaModel:llama3.2:3b",
+  "reply": "The tool suggests that waiting 20 minutes may result in a missed connection, while waiting 8 minutes is the most feasible option. The earliest arrival time is 7:22 am, and the latest arrival time is 7:38 am. It's uncertain whether waiting 20 minutes will work, so it's recommended to wait 8 minutes.",
+  "agent_evidence": {
+    "agent_mode": "STRANDS_AGENTS_SDK",
+    "provider": "OllamaModel (strands.models.ollama)",
+    "model": "llama3.2:3b",
+    "tools_executed": [
+      "assess_connection_risk"
+    ],
+    "max_tool_calls": 4,
+    "elapsed_ms": 35945.1,
+    "result_summary": "The tool suggests that waiting 20 minutes may result in a missed connection, while waiting 8 minutes is the most feasible option. The earliest arrival time is 7:22 am, and the latest arrival time is 7:38 am. It's uncerta",
+    "data_freshness": "MIXED_CONFLICTING_SOURCES",
+    "recommendation_explanation": "Connection uncertain due to conflicting/stale ETA — recheck source before switching.",
+    "executed_at": "2026-01-15T06:40:00+05:30"
+  }
+}

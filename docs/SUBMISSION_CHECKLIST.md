@@ -1,70 +1,51 @@
-# Submission Checklist — YatraIQ 5.0
+# YatraIQ 5.1 — Submission Checklist
 
-## Product
+## Automated checks (verified on 2026-12-19)
 
-- [x] Backend health verified (`GET /api/health` -> 200)
-- [x] 40 pytest tests pass (`python -m pytest -q`)
-- [x] Frontend typecheck passes (`npm run typecheck`)
-- [x] Frontend production build passes (`npm run build`, 13 static routes)
-- [x] All 10 frontend routes return 200 locally
-- [x] Tesseract OCR verified on train and flight sample images
-- [x] OCR confirmation increases revision and recalculates the journey
-- [x] Sarvam chat, STT, and TTS verified live
-- [x] Female voice `shreya` verified with `bulbul:v3`
-- [x] Automatic language detection added from STT language code
-- [x] Global microphone button added
-- [x] Home date and travellers fields wired to API and total fare estimate
-- [x] Hardcoded benchmark bars removed
-- [x] One-click `START.bat` added and waits for health before opening browser
+- [x] Backend pytest: 53 passed, 1 warning
+- [x] Frontend TypeScript typecheck (`npm run typecheck`)
+- [x] Frontend production build (`npm run build`, 14 routes)
+- [x] Playwright E2E: 8 passed against local production build
+- [x] Combined `python -m pytest -q`: 61 passed (backend + E2E with local servers running)
+- [x] SAM validate (template valid, python3.13)
+- [x] SAM build
+- [x] SAM local invoke: health, risk, monitor (all 200)
+- [x] SAM local start-api: `/health` 200, `/assess` 200 UNCERTAIN / WAIT_AND_RECHECK
+- [x] FastAPI vs SAM Lambda parity: identical results
+- [x] DynamoDB Local round-trip: `PERSISTED_DYNAMODB`, read-back true
+- [x] Benchmark regenerated: 14 scenarios, see `benchmark_results.json`
+- [x] Strands tool execution trace saved (`docs/evidence/strands-agent.log`)
+- [x] Secret scan of tracked files: no tokens found
 
-## AWS
+## Public deployment (commit c2b825c)
 
-- [x] SAM runtime updated from Python 3.12 to Python 3.13
-- [x] `sam build` passed
-- [x] `sam local invoke` passed for health, risk, and monitor
-- [x] `sam local start-api` passed for `GET /health` and `POST /assess`
-- [x] Real SAM logs saved in `docs/evidence/sam-local.log`
-- [x] `POST /assess` connected to canonical journey risk calculation
-- [ ] AWS cloud deployment — blocked: no AWS credentials; not claimed
+- [x] Render backend live and serving commit `c2b825cf`: `https://yatraiq-5-0.onrender.com`
+- [x] Vercel frontend live on commit `c2b825c`: `https://yatra-iq-5-0-7i6p-dusky.vercel.app`
+- [x] `/api/health`, `/api/ocr/status`, `/api/ai/status` OK
+- [x] CORS allows the Vercel origin
+- [x] Public demo guard: non-demo journey returns 403
+- [x] Live hosted OCR from an empty textarea (browser `tesseract.js`) and confirmation recalculates revision
+- [x] Live Sarvam chat + TTS verified
+- [x] Live assistant evidence panel, ripple graph, RescueKit, shared page verified
+- [x] Render build installs `requirements-agent.txt` (`strands_pkg=True`, agent inactive without Ollama)
 
-## Security and repository
+## Not done / configured only
 
-- [x] `.env`, database, keys, credentials excluded from git
-- [x] No secret patterns found in tracked files
-- [x] No `.env` or database files in git history
-- [x] Restricted CORS (removed wildcard `*`)
-- [x] Public demo mode restricts changes to `demo-*` journeys
-- [x] Public demo mode rate-limits AI/voice calls per IP
-- [x] Sarvam key stays server-side
-- [x] MIT LICENSE and third-party attribution added
-- [x] AI-tool disclosure added (Devin, ChatGPT, Antigravity, FreeBuff)
-- [x] README updated with setup, tests, AWS, deployment, limitations
-- [x] Submission write-up prepared
-- [x] 2:45 demo video script prepared
+- [ ] AWS cloud deployment (no authorized AWS credentials; not claimed)
+- [ ] CrowdSignal (deferred, not faked)
+- [ ] Demo video recorded, uploaded, and URL submitted — **manual**
+- [ ] Final hackathon form submitted — **manual**
+- [ ] Official rules, deadline (Dec 20 midnight IST), eligibility, and team verification — **manual**
+- [ ] Optional live microphone STT re-check on hosted HTTPS — **manual** (needs mic permission)
+- [ ] Remove temporary hosted test data? Demo reset restores synthetic demo journeys; hosted DB is temporary in any case.
 
-## Public hosting
+## Submission assets
 
-- [x] Public GitHub repository: `https://github.com/Suryanshu-Singh-cyber/YatraIQ-5.0`
-- [x] Vercel duplicate path fix pushed on `main` (commit `7fc3543`): root `vercel.json` removed, `apps/web/vercel.json` added
-- [x] Render backend deployed: `https://yatraiq-5-0.onrender.com`
-- [x] Render `GET /api/health` returns 200
-- [x] Render `GET /api/ocr/status` returns 200
-- [x] Deploy frontend on Vercel: `https://yatra-iq-5-0-7i6p-dusky.vercel.app`
-- [x] Set Render env `CORS_ORIGINS=https://yatra-iq-5-0-7i6p-dusky.vercel.app`
-- [x] Test deployed frontend URL: home 200, `/api/health` 200, `/api/ocr/status` 200
-- [x] Render redeploy live with updated CORS
-
-## Needs user action before final submission
-
-- [ ] Record 2:45 video using `docs/DEMO_VIDEO_SCRIPT.md`
-- [ ] Upload video and paste public URLs into the submission form
-- [ ] Add video URL to README/submission
-
-## Final submission fields
-
-- **Deployed backend URL:** `https://yatraiq-5-0.onrender.com` (verified)
-- **Deployed app URL:** `https://yatra-iq-5-0-7i6p-dusky.vercel.app` (verified)
-- **Public GitHub URL:** `https://github.com/Suryanshu-Singh-cyber/YatraIQ-5.0`
-- **Video URL:** pending recording
-- **AI disclosure:** Devin, ChatGPT, Antigravity, FreeBuff
-- **AWS claim:** local AWS SAM verified; cloud not deployed
+- GitHub: `https://github.com/Suryanshu-Singh-cyber/YatraIQ-5.0`
+- Frontend: `https://yatra-iq-5-0-7i6p-dusky.vercel.app`
+- Backend: `https://yatraiq-5-0.onrender.com`
+- Guided demo: `https://yatra-iq-5-0-7i6p-dusky.vercel.app/demo`
+- Write-up: `docs/SUBMISSION.md`
+- Video script: `docs/DEMO_VIDEO_SCRIPT.md`
+- Readiness report: `docs/FINAL_WINNING_READINESS_REPORT.md`
+- Evidence: `docs/evidence/`, `benchmark_results.json`, `test_results.json`

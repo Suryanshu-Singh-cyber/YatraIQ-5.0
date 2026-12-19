@@ -1,0 +1,30 @@
+== Live hosted Sarvam evidence 2026-12-19T19:50:52.873190+00:00 ==
+{
+ "engine": "SARVAM:sarvam-105b-conversations",
+ "language": "hinglish",
+ "stage": "general",
+ "tools_called": [
+  "get_journey_status",
+  "assess_connection",
+  "evaluate_wait_or_switch",
+  "get_weather"
+ ],
+ "reply": "Aapki connection abhi uncertain hai, kyunki pehli train ka arrival 07:22 se 07:38 ke beech estimate ho raha hai aur connecting train 07:50 par chhoot sakti hai. Best case mein aapke paas +8 minutes ka slack hai, lekin worst case mein -20 minutes ke saath train miss ho sakti hai. Isliye abhi wait karein aur station announcement ya Smart Capture se actual platform aur ETA confirm karein. Agar connection miss hota hai, ",
+ "plan_action": null,
+ "agent_evidence": {
+  "agent_mode": "SARVAM_GROUNDED_ORCHESTRATOR",
+  "provider": "Sarvam AI",
+  "model": "SARVAM:sarvam-105b-conversations",
+  "tools_executed": [
+   "get_journey_status",
+   "assess_connection",
+   "evaluate_wait_or_switch",
+   "get_weather"
+  ],
+  "data_freshness": "MIXED_CONFLICTING_SOURCES",
+  "recommendation_explanation": "Connection uncertain due to conflicting/stale ETA — recheck source before switching.",
+  "executed_at": "2026-01-15T06:40:00+05:30"
+ },
+ "disclaimer": "Read-only decision support. YatraSaathi never performs unauthorized bookings or sends external messages."
+}
+{"tts_provider": null, "engine": "SARVAM:bulbul:v3", "speaker": "shreya", "language": null, "mime": null, "audio_bytes": 274758, "elapsed_s": 4.39, "keys": ["audio_base64", "mime", "language_code", "model", "speaker", "engine"]}

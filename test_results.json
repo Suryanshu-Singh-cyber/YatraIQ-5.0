@@ -1,8 +1,35 @@
 {
-  "executed_at": "2026-12-18T19:44:43.857055+00:00",
-  "exit_code": 0,
-  "passed": 37,
-  "failed": 0,
-  "total": 37,
-  "command": "python -m pytest -v --tb=short"
+  "executed_at": "2026-12-19T19:50:00+00:00",
+  "backend": {
+    "command": "python -m pytest -q tests/test_decision_engine.py",
+    "passed": 53,
+    "failed": 0,
+    "warnings": 1,
+    "note": "Warning: Starlette TestClient/httpx deprecation; not a failure."
+  },
+  "frontend": {
+    "typecheck": "passed (tsc --noEmit)",
+    "build": "passed (next build, 14 routes)",
+    "e2e_playwright": {
+      "command": "E2E_BASE_URL=http://127.0.0.1:3005 python -m pytest tests/e2e -q",
+      "passed": 8,
+      "failed": 0,
+      "executed_at": "2026-12-19T19:44:00+00:00",
+      "note": "Against local production build on 3005 with backend on 5050. OCR test now asserts an empty textarea before upload."
+    }
+  },
+  "combined_full_suite": {
+    "command": "python -m pytest -q",
+    "passed": 61,
+    "failed": 0,
+    "note": "Backend tests plus Playwright E2E collected together while local servers were running."
+  },
+  "live_production": {
+    "frontend": "https://yatra-iq-5-0-7i6p-dusky.vercel.app",
+    "backend": "https://yatraiq-5-0.onrender.com",
+    "commit": "c2b825cf",
+    "browser_smoke": "passed; see docs/evidence/production-smoke.log"
+  },
+  "aws_local": "sam validate/build/invoke/start-api passed; DynamoDB Local round-trip passed; cloud deployment not performed",
+  "strands_local": "passed; real Strands Agents SDK executed assess_connection_risk; see docs/evidence/strands-agent.log"
 }

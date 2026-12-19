@@ -25,7 +25,8 @@ Built for **AWS Winter Hacks 2026**.
 - **Voice controls** — microphone on the assistant page, global floating microphone button, automatic language detection from STT, and male/female Sarvam voice options.
 - **Trip comparison** — train, flight, bus, and car estimates with live Open-Meteo weather. Date and travellers now change the displayed result and total fare estimate.
 - **Recovery and DecisionTwin** — conditional recovery candidates, what-if simulation, stale-revision approval guard, and resilience stress test.
-- **AWS SAM integration** — Python 3.13 Lambda functions for health, risk assessment (`POST /assess`), observation processing, and scheduled monitoring. Local invocation and local API work; see `docs/evidence/sam-local.log`.
+- **AWS SAM integration** — Python 3.13 Lambda functions for health, risk assessment (`POST /assess`), observation processing, and scheduled monitoring. Local invocation, local API, DynamoDB Local round-trip, and FastAPI parity are verified; see `docs/evidence/sam-evidence.json`.
+- **Reproducible benchmark** — 14 synthetic scenarios compare a point-ETA baseline with YatraIQ 5.1 (`benchmark_results.json`); synthetic results, not real-world accuracy.
 
 ## Architecture
 
@@ -54,7 +55,10 @@ Run from the project root.
 pip install -r requirements.txt -r requirements-agent.txt
 
 # Backend tests — 53 passed at time of writing
-python -m pytest -q
+python -m pytest -q tests/test_decision_engine.py
+
+# Playwright E2E — 8 passed (needs local backend 5050 and production frontend build on 3005)
+# E2E_BASE_URL=http://127.0.0.1:3005 python -m pytest tests/e2e -q
 
 # Frontend typecheck and production build
 cd apps/web
@@ -100,7 +104,15 @@ Verified result: `ocr_used=true`; extracted train `12419`, station `CNB`, platfo
 
 ### Voice verification
 
-Sarvam STT, chat, and TTS were tested live with a configured key. Female voice `shreya` returned a WAV file with model `bulbul:v3`. Keys stay on the backend and are never sent to the browser.
+Sarvam STT, chat, and TTS were tested live with a configured key. Hosted verification on 2026-12-19 (`docs/evidence/live-sarvam.log`): chat used `SARVAM:sarvam-105b-conversations` with four grounded engine tools and a Hinglish reply using real slack bounds and the 07:22–07:38 arrival range; TTS used `SARVAM:bulbul:v3` with female speaker `shreya` and returned 274,758 bytes of audio in 4.39 s. Keys stay on the backend and are never sent to the browser.
+
+### Production smoke and evidence files
+
+- `docs/evidence/production-smoke.log` — live browser run: hosted OCR from an empty textarea in 8.8 s, filled fields, confirmation gate (rev 2→3), ripple graph, RescueKit, Sarvam evidence panel, share link.
+- `docs/evidence/strands-agent.log` — real Strands Agents SDK tool execution locally.
+- `docs/evidence/dynamodb-local.json` — DynamoDB Local persist + read-back.
+- `benchmark_results.json`, `test_results.json` — regenerated benchmark and test summary.
+- `docs/FINAL_WINNING_READINESS_REPORT.md` — complete readiness report with advisory scores and manual actions.
 
 ## Setup
 

@@ -1,84 +1,182 @@
 {
-  "executed_at": "2026-12-18T19:44:45.722165+00:00",
-  "scenarios_count": 8,
-  "label": "EXECUTED_DETERMINISTIC_BENCHMARK (Point-ETA average baseline vs YatraIQ 5.0)",
+  "executed_at": "2026-12-19T19:45:02.891120+00:00",
+  "scenarios_count": 14,
+  "label": "EXECUTED_DETERMINISTIC_BENCHMARK (Point-ETA average baseline vs YatraIQ 5.1) \u2014 synthetic scenarios, not real-world accuracy",
   "baseline_point_eta": {
-    "invalid_recommendation_rate_pct": 50.0,
-    "invalid_recommendations": 4
+    "invalid_recommendation_rate_pct": 71.4,
+    "invalid_recommendations": 10,
+    "feasible_coverage_pct": 100.0,
+    "evidence_traceability_pct": 0.0
   },
   "yatraiq_5": {
     "invalid_recommendation_rate_pct": 0.0,
     "invalid_recommendations": 0,
-    "feasible_coverage_pct": 100.0,
-    "option_preservation_pct": 100.0,
+    "feasible_coverage_pct": 92.9,
+    "option_preservation_pct": 92.9,
+    "uncertain_cases_count": 5,
+    "uncertain_rate_pct": 35.7,
+    "missed_viable_opportunities": 0,
+    "decision_window_accuracy_pct": 85.7,
     "duplicate_alert_count": 0,
     "evidence_traceability_pct": 100.0,
-    "avg_decision_latency_ms": 17.0
+    "avg_decision_latency_ms": 6.96
   },
+  "tradeoff_note": "YatraIQ avoids unsafe CONTINUE recommendations by reporting UNCERTAIN and conservative classifications. This can produce fewer confident continue answers than a point-ETA baseline.",
+  "limitations": "Synthetic self-authored scenarios on one demo journey. Baseline is a simple strawman. Latency is local single-run timing. Does not measure real-world prediction accuracy.",
   "details": [
     {
-      "scenario": "tight_conflict_fog",
-      "naive_continue": true,
-      "yatra_action": "CONSIDER_SWITCHING",
-      "yatra_status": "INFEASIBLE",
-      "feasible_alternatives": 3,
-      "signal_dups_filtered": 1
-    },
-    {
-      "scenario": "heavy_fog_45m",
-      "naive_continue": false,
-      "yatra_action": "CONSIDER_SWITCHING",
-      "yatra_status": "INFEASIBLE",
-      "feasible_alternatives": 3,
-      "signal_dups_filtered": 1
-    },
-    {
-      "scenario": "on_time_margin",
-      "naive_continue": true,
-      "yatra_action": "CONTINUE_ORIGINAL_JOURNEY",
-      "yatra_status": "FEASIBLE_UNDER_STATED_BOUNDS",
-      "feasible_alternatives": 4,
-      "signal_dups_filtered": 1
-    },
-    {
-      "scenario": "platform_change_tight",
+      "scenario": "normal_journey",
+      "category": "normal",
       "naive_continue": true,
       "yatra_action": "VERIFY_CONNECTING_SERVICE",
       "yatra_status": "UNCERTAIN",
       "feasible_alternatives": 4,
-      "signal_dups_filtered": 1
+      "signal_dups_filtered": 1,
+      "decision_window_minutes": 35.0,
+      "decision_ok": false
     },
     {
-      "scenario": "luggage_slowdown",
+      "scenario": "moderate_delay_20m",
+      "category": "moderate_delay",
       "naive_continue": true,
       "yatra_action": "CONSIDER_SWITCHING",
       "yatra_status": "INFEASIBLE",
       "feasible_alternatives": 3,
-      "signal_dups_filtered": 1
-    },
-    {
-      "scenario": "conflict_wide_spread",
-      "naive_continue": true,
-      "yatra_action": "WAIT_AND_RECHECK",
-      "yatra_status": "UNCERTAIN",
-      "feasible_alternatives": 3,
-      "signal_dups_filtered": 1
-    },
-    {
-      "scenario": "borderline_safe_plus_12",
-      "naive_continue": true,
-      "yatra_action": "CONTINUE_ORIGINAL_JOURNEY",
-      "yatra_status": "FEASIBLE_UNDER_STATED_BOUNDS",
-      "feasible_alternatives": 4,
-      "signal_dups_filtered": 1
+      "signal_dups_filtered": 1,
+      "decision_window_minutes": 35.0,
+      "decision_ok": false
     },
     {
       "scenario": "severe_delay_60m",
+      "category": "severe_delay",
       "naive_continue": false,
       "yatra_action": "CONSIDER_SWITCHING",
       "yatra_status": "INFEASIBLE",
       "feasible_alternatives": 1,
-      "signal_dups_filtered": 1
+      "signal_dups_filtered": 1,
+      "decision_window_minutes": 131.0,
+      "decision_ok": true
+    },
+    {
+      "scenario": "conflicting_etas",
+      "category": "conflicting_etas",
+      "naive_continue": true,
+      "yatra_action": "WAIT_AND_RECHECK",
+      "yatra_status": "UNCERTAIN",
+      "feasible_alternatives": 3,
+      "signal_dups_filtered": 1,
+      "decision_window_minutes": 35.0,
+      "decision_ok": true
+    },
+    {
+      "scenario": "stale_evidence",
+      "category": "stale_evidence",
+      "naive_continue": true,
+      "yatra_action": "WAIT_AND_RECHECK",
+      "yatra_status": "UNCERTAIN",
+      "feasible_alternatives": 4,
+      "signal_dups_filtered": 1,
+      "decision_window_minutes": 35.0,
+      "decision_ok": true
+    },
+    {
+      "scenario": "platform_change",
+      "category": "platform_change",
+      "naive_continue": true,
+      "yatra_action": "VERIFY_CONNECTING_SERVICE",
+      "yatra_status": "UNCERTAIN",
+      "feasible_alternatives": 4,
+      "signal_dups_filtered": 1,
+      "decision_window_minutes": 35.0,
+      "decision_ok": true
+    },
+    {
+      "scenario": "tight_transfer",
+      "category": "tight_transfer",
+      "naive_continue": true,
+      "yatra_action": "CONSIDER_SWITCHING",
+      "yatra_status": "INFEASIBLE",
+      "feasible_alternatives": 4,
+      "signal_dups_filtered": 1,
+      "decision_window_minutes": 35.0,
+      "decision_ok": true
+    },
+    {
+      "scenario": "mobility_constraint",
+      "category": "mobility_constraint",
+      "naive_continue": true,
+      "yatra_action": "CONSIDER_SWITCHING",
+      "yatra_status": "INFEASIBLE",
+      "feasible_alternatives": 3,
+      "signal_dups_filtered": 1,
+      "decision_window_minutes": 35.0,
+      "decision_ok": true
+    },
+    {
+      "scenario": "cancellation",
+      "category": "cancellation",
+      "naive_continue": true,
+      "yatra_action": "CONSIDER_SWITCHING",
+      "yatra_status": "INFEASIBLE",
+      "feasible_alternatives": 4,
+      "signal_dups_filtered": 1,
+      "decision_window_minutes": 35.0,
+      "decision_ok": true
+    },
+    {
+      "scenario": "expiring_backup",
+      "category": "expiring_backup",
+      "naive_continue": true,
+      "yatra_action": "CONSIDER_SWITCHING",
+      "yatra_status": "INFEASIBLE",
+      "feasible_alternatives": 3,
+      "signal_dups_filtered": 1,
+      "decision_window_minutes": 15.0,
+      "decision_ok": true
+    },
+    {
+      "scenario": "high_cost_recovery",
+      "category": "high_cost_recovery",
+      "naive_continue": true,
+      "yatra_action": "SEEK_PASSENGER_ASSISTANCE",
+      "yatra_status": "INFEASIBLE",
+      "feasible_alternatives": 0,
+      "signal_dups_filtered": 1,
+      "decision_window_minutes": null,
+      "decision_ok": true
+    },
+    {
+      "scenario": "shared_corridor_disruption",
+      "category": "shared_corridor",
+      "naive_continue": true,
+      "yatra_action": "CONSIDER_SWITCHING",
+      "yatra_status": "INFEASIBLE",
+      "feasible_alternatives": 3,
+      "signal_dups_filtered": 1,
+      "decision_window_minutes": 35.0,
+      "decision_ok": true
+    },
+    {
+      "scenario": "hard_arrival_deadline",
+      "category": "hard_deadline",
+      "naive_continue": true,
+      "yatra_action": "CONSIDER_SWITCHING",
+      "yatra_status": "INFEASIBLE",
+      "feasible_alternatives": 2,
+      "signal_dups_filtered": 1,
+      "decision_window_minutes": 35.0,
+      "decision_ok": true
+    },
+    {
+      "scenario": "missing_data",
+      "category": "missing_data",
+      "naive_continue": true,
+      "yatra_action": "VERIFY_CONNECTING_SERVICE",
+      "yatra_status": "UNCERTAIN",
+      "feasible_alternatives": 4,
+      "signal_dups_filtered": 0,
+      "decision_window_minutes": 35.0,
+      "decision_ok": true
     }
   ]
 }
