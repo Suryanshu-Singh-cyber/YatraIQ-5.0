@@ -44,7 +44,7 @@ Train 12419 (Gomti Express) arrives at Kanpur Central late because of dense wint
 - AWS cloud deployment was not done because AWS credentials were unavailable. Local AWS SAM execution is real and logged.
 - Public GitHub repository: `https://github.com/Suryanshu-Singh-cyber/YatraIQ-5.0`.
 - Live backend: `https://yatraiq-5-0.onrender.com` (verified `GET /api/health` -> 200).
-- Frontend deployment on Vercel is done from the dashboard and is not claimed until the live URL is verified.
+- Live frontend: `https://yatra-iq-5-0-7i6p-dusky.vercel.app` (verified home, `/api/health`, and `/api/ocr/status`).
 - Free hosting limitations: temporary database, cold starts, and rate limits.
 - Fares and demo schedules are estimates or synthetic data.
 - CrowdSignal, Change Watch, and Regret Analysis are not implemented.

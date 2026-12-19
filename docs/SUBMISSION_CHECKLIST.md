@@ -49,22 +49,21 @@
 - [x] Render backend deployed: `https://yatraiq-5-0.onrender.com`
 - [x] Render `GET /api/health` returns 200
 - [x] Render `GET /api/ocr/status` returns 200
-- [ ] Deploy frontend on Vercel from the dashboard (Root Directory `apps/web`, Install `npm install`, Build `npm run build`, env `BACKEND_URL=https://yatraiq-5-0.onrender.com`)
-- [ ] Set Render env `CORS_ORIGINS=<Vercel production URL>` after frontend deploy
-- [ ] Test deployed frontend URL from a separate browser session
+- [x] Deploy frontend on Vercel: `https://yatra-iq-5-0-7i6p-dusky.vercel.app`
+- [x] Set Render env `CORS_ORIGINS=https://yatra-iq-5-0-7i6p-dusky.vercel.app`
+- [x] Test deployed frontend URL: home 200, `/api/health` 200, `/api/ocr/status` 200
+- [x] Render redeploy live with updated CORS
 
 ## Needs user action before final submission
 
-- [ ] Deploy frontend on Vercel from the dashboard
-- [ ] Set Render env `CORS_ORIGINS` to the Vercel URL
 - [ ] Record 2:45 video using `docs/DEMO_VIDEO_SCRIPT.md`
 - [ ] Upload video and paste public URLs into the submission form
-- [ ] Add Vercel app URL and video URL to README/submission
+- [ ] Add video URL to README/submission
 
 ## Final submission fields
 
 - **Deployed backend URL:** `https://yatraiq-5-0.onrender.com` (verified)
-- **Deployed app URL:** pending Vercel dashboard deploy
+- **Deployed app URL:** `https://yatra-iq-5-0-7i6p-dusky.vercel.app` (verified)
 - **Public GitHub URL:** `https://github.com/Suryanshu-Singh-cyber/YatraIQ-5.0`
 - **Video URL:** pending recording
 - **AI disclosure:** Devin, ChatGPT, Antigravity, FreeBuff

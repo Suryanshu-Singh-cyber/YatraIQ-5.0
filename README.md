@@ -128,6 +128,7 @@ Copy `.env.example` to `.env`. Important values:
 The repository includes `render.yaml` for the FastAPI backend and `apps/web/vercel.json` for the Next.js frontend. The frontend calls same-origin `/api/*`; Next.js rewrites those calls to the server-side `BACKEND_URL`. The browser never calls `localhost` in production.
 
 Live backend: `https://yatraiq-5-0.onrender.com` (`GET /api/health` returns 200).
+Live frontend: `https://yatra-iq-5-0-7i6p-dusky.vercel.app` (home 200, `/api/health` 200).
 
 Required deployment settings:
 
