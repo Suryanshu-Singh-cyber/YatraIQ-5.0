@@ -18,6 +18,7 @@ import re
 import signal
 import subprocess
 import sys
+import tempfile
 import time
 import urllib.request
 import uuid
@@ -205,6 +206,10 @@ def main() -> int:
 
     # 5. DynamoDB Local round-trip via Docker (optional, local container only)
     try:
+        # Use an empty Docker config so a missing docker-credential-helper does not block local image pulls.
+        docker_cfg = Path(tempfile.mkdtemp(prefix="yatraiq-dockercfg-"))
+        (docker_cfg / "config.json").write_text("{}", encoding="utf-8")
+        os.environ["DOCKER_CONFIG"] = str(docker_cfg)
         run(["docker", "rm", "-f", "yatraiq-ddb-local"], timeout=30)
         code, _ = run(["docker", "run", "-d", "--name", "yatraiq-ddb-local", "-p", "8001:8000", "amazon/dynamodb-local"], timeout=120)
         if code == 0:
@@ -236,7 +241,10 @@ def main() -> int:
             from backend.fixtures.demos import build_demo_a_india_winter_rail as demo
             j, obs = demo()
             res = persist_decision_dynamodb(j.id, j.revision, ev(j, obs))
-            item = ddb.get_item(TableName="YatraIQStateLocal", Key={"pk": f"JOURNEY#{j.id}", "sk": f"DECISION#REV#{j.revision:06d}"}).get("Item")
+            item = ddb.get_item(
+                TableName="YatraIQStateLocal",
+                Key={"pk": {"S": f"JOURNEY#{j.id}"}, "sk": {"S": f"DECISION#REV#{j.revision:06d}"}},
+            ).get("Item")
             ok = res.get("status") == "PERSISTED_DYNAMODB" and bool(item)
             log(f"[dynamodb-local] persist={res.get('status')} get_item={'FOUND' if item else 'MISSING'}")
             evidence["dynamodb_local_roundtrip_ok"] = ok

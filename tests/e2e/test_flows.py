@@ -71,6 +71,10 @@ def test_capture_ocr_review_confirm_changes_revision(page):
     rev_before = before["journey"]["revision"]
     page.goto(f"{BASE}/capture", wait_until="domcontentloaded")
     page.wait_for_selector("input[type=file]", state="attached", timeout=30000)
+    page.wait_for_function("() => document.querySelector('textarea') !== null", timeout=30000)
+    # The answer must never be preloaded: the textarea starts empty and must be
+    # filled by real OCR from the uploaded image.
+    assert page.locator("textarea").first.input_value() == ""
     page.set_input_files("input[type=file]", str(ROOT / "fixtures" / "sample_train_announcement.png"))
     # Real OCR (server Tesseract or in-browser tesseract.js) must populate the textarea.
     page.wait_for_function(
@@ -81,6 +85,8 @@ def test_capture_ocr_review_confirm_changes_revision(page):
         "() => { const inputs = Array.from(document.querySelectorAll('input')); return inputs.some(i => /12419/.test(i.value)); }",
         timeout=30000,
     )
+    engine_line = page.locator("text=OCR engine:").first.inner_text()
+    assert "server-tesseract" in engine_line or "browser-tesseract-js" in engine_line
     page.get_by_role("button", name="Confirm & Recalculate Active Journey").click()
     page.wait_for_function("() => document.body.innerText.includes('Confirmed!')", timeout=45000)
     after = _api("GET", "/api/journeys/demo-in-winter-rail?include_weather=false")

@@ -11,9 +11,9 @@ import { PageIntro, Reveal } from "@/components/ui/Premium";
 export default function SmartCapturePage() {
   const { journey, refreshActive, setToast } = useYatraStore();
   const [ocrStatus, setOcrStatus] = useState<any>(null);
-  const [rawText, setRawText] = useState("TRAIN 12419 AT CNB PF 9 DELAYED BY 35 MIN ETA 07:50 DATE 2026-01-15");
+  const [rawText, setRawText] = useState("");
   const [parsed, setParsed] = useState<any>(null);
-  const [previewUrl, setPreviewUrl] = useState<string | null>(`${API_BASE}/api/fixtures/sample-image/train`);
+  const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [ocrBusy, setOcrBusy] = useState(false);
   const [ocrProgress, setOcrProgress] = useState(0);

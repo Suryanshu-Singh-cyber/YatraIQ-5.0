@@ -1,0 +1,58 @@
+{
+  "verified_at": "2026-12-19T19:32:17.716447+00:00",
+  "sam_validate_ok": true,
+  "sam_build_ok": true,
+  "sam_local_invoke_ok": true,
+  "sam_local_start_api_ok": true,
+  "dynamodb_local_roundtrip_ok": true,
+  "cloud_stack_deployed": false,
+  "invocation_ids": {
+    "risk": "bc86bc385e",
+    "monitor": "sam-local-demo",
+    "api": "407b3690f0"
+  },
+  "comparison": {
+    "fastapi_engine_status": "UNCERTAIN",
+    "sam_lambda_status": "UNCERTAIN",
+    "fastapi_action": "WAIT_AND_RECHECK",
+    "sam_lambda_action": "WAIT_AND_RECHECK",
+    "identical_results": true
+  },
+  "note": "Local AWS SAM execution only. No AWS cloud resources were deployed. No AWS credentials were used.",
+  "sam_validate_summary": "template.yaml valid (SAM basic validation, python3.13 runtime)",
+  "local_invokes": {
+    "YatraIQHealthFunction": {
+      "statusCode": 200,
+      "correlation_id": null,
+      "latency_ms": null
+    },
+    "YatraIQRiskFunction": {
+      "statusCode": 200,
+      "correlation_id": "bc86bc385e",
+      "latency_ms": 17.21
+    },
+    "YatraIQMonitorFunction": {
+      "statusCode": 200,
+      "correlation_id": "sam-local-demo",
+      "latency_ms": 17.31
+    }
+  },
+  "start_api": {
+    "health": 200,
+    "assess_status_code": 200,
+    "connection_status": "UNCERTAIN",
+    "waitwise_action": "WAIT_AND_RECHECK",
+    "recovery_feasible_count": 3
+  },
+  "latency_ms": null,
+  "dynamodb_local": {
+    "verified_at": "2026-12-19T19:34:20Z",
+    "persist_status": "PERSISTED_DYNAMODB",
+    "read_back": true,
+    "connection_status": "UNCERTAIN",
+    "action": "WAIT_AND_RECHECK",
+    "note": "DynamoDB Local Docker container only; not AWS cloud."
+  },
+  "strands_verified": true,
+  "strands_summary": "strands-agents SDK + OllamaModel:llama3.2:3b executed assess_connection_risk; see docs/evidence/strands-agent.log"
+}

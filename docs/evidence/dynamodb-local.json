@@ -1,0 +1,8 @@
+{
+  "verified_at": "2026-12-19T19:34:20Z",
+  "persist_status": "PERSISTED_DYNAMODB",
+  "read_back": true,
+  "connection_status": "UNCERTAIN",
+  "action": "WAIT_AND_RECHECK",
+  "note": "DynamoDB Local Docker container only; not AWS cloud."
+}
