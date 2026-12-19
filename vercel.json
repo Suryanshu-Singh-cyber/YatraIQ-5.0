@@ -1,0 +1,7 @@
+{
+  "version": 2,
+  "installCommand": "npm --prefix apps/web install",
+  "buildCommand": "npm --prefix apps/web run build",
+  "outputDirectory": "apps/web/.next",
+  "framework": "nextjs"
+}

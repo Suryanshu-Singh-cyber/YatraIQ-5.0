@@ -13,6 +13,7 @@ from fastapi.responses import FileResponse, StreamingResponse
 from starlette.concurrency import run_in_threadpool
 
 from backend.adapters.aws_adapter import get_aws_service_status, log_structured_event, publish_material_alert
+from backend.config import settings
 from backend.agents.yatrasaathi import answer_conversation, answer_query, get_ai_status
 from backend.domain.benchmark import run_benchmark
 from backend.domain.engine import evaluate_journey, run_resilience_stress_test
@@ -40,6 +41,12 @@ router = APIRouter(prefix="/api")
 
 ROOT_DIR = Path(__file__).resolve().parents[2]
 FIXTURES_DIR = ROOT_DIR / "fixtures"
+
+
+def _guard_public_journey(journey_id: str) -> None:
+    """In public demo mode, only synthetic demo journeys may be read or changed."""
+    if settings.public_demo_mode and not journey_id.startswith("demo-"):
+        raise HTTPException(status_code=403, detail="Public demo mode allows synthetic demo journeys only.")
 
 
 async def _get_journey_weather(journey: Journey) -> dict[str, Any]:
@@ -111,6 +118,8 @@ def list_journeys() -> dict[str, Any]:
 
 @router.post("/journeys")
 def create_journey(journey: Journey) -> dict[str, Any]:
+    if settings.public_demo_mode:
+        raise HTTPException(status_code=403, detail="Public demo mode does not allow creating new journeys.")
     if not journey.legs:
         raise HTTPException(status_code=400, detail="Journey must contain at least one leg.")
     db.save_journey(journey)
@@ -120,6 +129,7 @@ def create_journey(journey: Journey) -> dict[str, Any]:
 
 @router.get("/journeys/{journey_id}")
 async def get_journey_detail(journey_id: str, include_weather: bool = True) -> dict[str, Any]:
+    _guard_public_journey(journey_id)
     journey = db.get_journey(journey_id)
     if not journey:
         raise HTTPException(status_code=404, detail="Journey not found.")
@@ -138,6 +148,7 @@ async def get_journey_detail(journey_id: str, include_weather: bool = True) -> d
 
 @router.post("/journeys/{journey_id}/assess")
 async def assess_journey(journey_id: str) -> dict[str, Any]:
+    _guard_public_journey(journey_id)
     journey = db.get_journey(journey_id)
     if not journey:
         raise HTTPException(status_code=404, detail="Journey not found.")
@@ -148,6 +159,7 @@ async def assess_journey(journey_id: str) -> dict[str, Any]:
 
 @router.post("/journeys/{journey_id}/observations")
 async def add_observation(journey_id: str, payload: ObservationInput) -> dict[str, Any]:
+    _guard_public_journey(journey_id)
     journey = db.get_journey(journey_id)
     if not journey:
         raise HTTPException(status_code=404, detail="Journey not found.")
@@ -224,6 +236,7 @@ async def add_observation(journey_id: str, payload: ObservationInput) -> dict[st
 @router.post("/journeys/{journey_id}/simulate")
 def simulate_journey(journey_id: str, sim: SimulationRequest) -> dict[str, Any]:
     """DecisionTwin isolated simulation — never mutates active journey state."""
+    _guard_public_journey(journey_id)
     journey = db.get_journey(journey_id)
     if not journey:
         raise HTTPException(status_code=404, detail="Journey not found.")
@@ -246,6 +259,7 @@ def simulate_journey(journey_id: str, sim: SimulationRequest) -> dict[str, Any]:
 @router.post("/journeys/{journey_id}/approve")
 def approve_recovery(journey_id: str, req: ApprovalRequest) -> dict[str, Any]:
     """Approve a conditional recovery proposal with strict revision check."""
+    _guard_public_journey(journey_id)
     journey = db.get_journey(journey_id)
     if not journey:
         raise HTTPException(status_code=404, detail="Journey not found.")
@@ -292,6 +306,7 @@ def approve_recovery(journey_id: str, req: ApprovalRequest) -> dict[str, Any]:
 
 @router.get("/journeys/{journey_id}/stress-test")
 def stress_test(journey_id: str) -> dict[str, Any]:
+    _guard_public_journey(journey_id)
     journey = db.get_journey(journey_id)
     if not journey:
         raise HTTPException(status_code=404, detail="Journey not found.")
@@ -301,6 +316,7 @@ def stress_test(journey_id: str) -> dict[str, Any]:
 @router.post("/journeys/{journey_id}/inject-conflict-demo")
 async def inject_conflict_demo(journey_id: str) -> dict[str, Any]:
     """Quick helper for the 3-minute guided hackathon demo."""
+    _guard_public_journey(journey_id)
     journey = db.get_journey(journey_id)
     if not journey:
         raise HTTPException(status_code=404, detail="Journey not found.")
@@ -411,6 +427,8 @@ async def trip_compare(
     budget: Optional[float] = None,
     mode: Optional[str] = None,
     language: str = "en",
+    travel_date: Optional[str] = None,
+    passengers: int = Query(1, ge=1, le=9),
 ) -> dict[str, Any]:
     """Deterministic multi-modal route comparison (train, flight, bus, car) with live weather."""
     message = f"I want to go from {origin} to {destination}"
@@ -431,8 +449,14 @@ async def trip_compare(
         except Exception:
             weather = None
     result = build_planner_result(analysis, weather=weather, language=language)
+    plan = result.get("plan") or {}
+    for opt in plan.get("options", []):
+        if isinstance(opt.get("fare_typical"), (int, float)):
+            opt["fare_total_estimate"] = int(opt["fare_typical"] * passengers)
+    plan["travel_date"] = travel_date
+    plan["passengers"] = passengers
     return {
-        "plan": result.get("plan"),
+        "plan": plan,
         "reply": result.get("reply"),
         "quick_replies": result.get("quick_replies", []),
         "stage": result.get("stage"),

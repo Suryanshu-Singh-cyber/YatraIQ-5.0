@@ -85,16 +85,19 @@ def parse_announcement_text(raw_text: str, journey: Optional[Journey] = None) ->
         return {"relevant": False, "errors": ["Empty announcement text."], "extracted": {}, "unknown_fields": []}
 
     # Sanitize control characters (treat uploaded text as untrusted data)
-    upper = re.sub(r"[\x00-\x1f\x7f]", " ", text).upper()
+    upper = re.sub(r"[\x00-\x1f\x7f]", " ", text).upper().replace("@", "0")
 
     service_id: Optional[str] = None
     # Match train numbers (4-5 digits) or flight codes (e.g. LH903, 6E-2142, LX1073)
     m_flight = re.search(r"\b([A-Z0-9]{2}[-\s]?\d{2,4})\b", upper)
     m_train = re.search(r"\b(TRAIN\s*(?:NO\.?\s*)?)?(\d{4,5})\b", upper)
-    if m_train:
+    flight_code = m_flight.group(1).replace(" ", "") if (m_flight and any(ch.isalpha() for ch in m_flight.group(1))) else None
+    if "FLIGHT" in upper and flight_code:
+        service_id = flight_code
+    elif m_train:
         service_id = m_train.group(2)
-    elif m_flight and any(ch.isalpha() for ch in m_flight.group(1)):
-        service_id = m_flight.group(1).replace(" ", "")
+    elif flight_code:
+        service_id = flight_code
 
     # Station / airport codes (known hints or explicit 3-4 uppercase letters next to labels)
     station_code: Optional[str] = None
@@ -112,7 +115,7 @@ def parse_announcement_text(raw_text: str, journey: Optional[Journey] = None) ->
 
     # Platform or Gate
     platform_or_gate: Optional[str] = None
-    m_plat = re.search(r"\b(?:PLATFORM|PLAT|PF)[\s.#:-]*([0-9]{1,2}[A-Z]?)\b", upper)
+    m_plat = re.search(r"\b(?:PLATFORM|PLAT|PF)[\s.#:-]*(?:PF[\s.#:-]*)?([0-9]{1,2}[A-Z]?)\b", upper)
     m_gate = re.search(r"\b(?:GATE)[\s.#:-]*([A-Z]?[0-9]{1,3}[A-Z]?)\b", upper)
     if m_plat:
         platform_or_gate = f"PF {m_plat.group(1)}"
@@ -140,8 +143,8 @@ def parse_announcement_text(raw_text: str, journey: Optional[Journey] = None) ->
     # Time strings (HH:MM) — extract up to 2 explicitly labeled times
     updated_eta: Optional[str] = None
     updated_dep: Optional[str] = None
-    m_eta = re.search(r"\b(?:ETA|ARR(?:IVAL)?|EXP(?:ECTED)?\s*ARR(?:IVAL)?|ARRIVING)[\s:]*(\d{1,2}:\d{2})\b", upper)
-    m_dep = re.search(r"\b(?:ETD|DEP(?:ARTURE)?|DEPARTS|NEW\s*DEP)[\s:]*(\d{1,2}:\d{2})\b", upper)
+    m_eta = re.search(r"\b(?:ETA|ARR(?:IVAL)?|EXP(?:ECTED)?\s*ARR(?:IVAL)?|ARRIVING)[\s:]*[^\d\n]{0,3}(\d{1,2}:\d{2})\b", upper)
+    m_dep = re.search(r"\b(?:ETD|DEP(?:ARTURE)?|DEPARTS|NEW\s*DEP)[\s:]*[^\d\n]{0,3}(\d{1,2}:\d{2})\b", upper)
     if m_eta:
         updated_eta = m_eta.group(1)
     if m_dep:

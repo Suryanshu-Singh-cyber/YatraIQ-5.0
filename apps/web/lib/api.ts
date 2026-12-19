@@ -1,5 +1,8 @@
+// Production deployments use a same-origin /api proxy (configured in next.config.mjs)
+// so the browser never calls localhost. Local development keeps the direct backend URL.
 export const API_BASE =
-  process.env.NEXT_PUBLIC_API_URL?.replace(/\/$/, "") || "http://127.0.0.1:5050";
+  process.env.NEXT_PUBLIC_API_URL?.replace(/\/$/, "") ||
+  (process.env.NODE_ENV === "development" ? "http://127.0.0.1:5050" : "");
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const res = await fetch(`${API_BASE}${path}`, {
@@ -95,11 +98,13 @@ export const api = {
   },
   destinationDetail: (id: string) =>
     request<any>(`/api/tourism/destinations/${encodeURIComponent(id)}`),
-  compareTrip: (origin: string, destination: string, opts?: { budget?: number; mode?: string; language?: string }) => {
+  compareTrip: (origin: string, destination: string, opts?: { budget?: number; mode?: string; language?: string; travel_date?: string; passengers?: number }) => {
     const p = new URLSearchParams({ origin, destination });
     if (opts?.budget) p.set("budget", String(opts.budget));
     if (opts?.mode) p.set("mode", opts.mode);
     if (opts?.language) p.set("language", opts.language);
+    if (opts?.travel_date) p.set("travel_date", opts.travel_date);
+    if (opts?.passengers) p.set("passengers", String(opts.passengers));
     return request<{
       plan: any;
       reply: string;

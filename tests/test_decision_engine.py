@@ -455,3 +455,44 @@ def test_benchmark_executes_real_comparison():
     assert bench["scenarios_count"] >= 8
     assert bench["yatraiq_5"]["duplicate_alert_count"] == 0
     assert bench["yatraiq_5"]["evidence_traceability_pct"] == 100.0
+
+
+def test_ocr_parser_handles_flight_ocr_confusion():
+    from backend.services.ocr import parse_announcement_text
+
+    res = parse_announcement_text(
+        "FLIGHT: LH9@3 FROM LHR TO FRA\nAIRPORT: FRA GATE: B48\n"
+        "STATUS: DELAYED BY 45 MIN\nETA: 11:55 DATE: 2026-01-18"
+    )
+    assert res["relevant"] is True
+    assert res["extracted"]["service_id"] == "LH903"
+    assert res["extracted"]["platform_or_gate"] == "Gate B48"
+    assert res["extracted"]["delay_minutes"] == 45
+    assert res["extracted"]["updated_arrival_hhmm"] == "11:55"
+
+
+def test_ocr_parser_handles_train_board_format():
+    from backend.services.ocr import parse_announcement_text
+
+    res = parse_announcement_text(
+        "TRAIN NO: 12419 GOMTI EXPRESS\nSTATION: CNB PLATFORM: PF 9\n"
+        "STATUS: DELAYED BY 35 MIN (DENSE WINTER FOG)\nETA: 07:50 DATE: 2026-01-15"
+    )
+    assert res["relevant"] is True
+    assert res["extracted"]["service_id"] == "12419"
+    assert res["extracted"]["platform_or_gate"] == "PF 9"
+    assert res["extracted"]["delay_minutes"] == 35
+    assert res["extracted"]["updated_arrival_hhmm"] == "07:50"
+
+
+def test_sam_risk_handler_returns_grounded_assessment():
+    import json as _json
+    from backend.handlers.aws_lambda import risk_handler
+
+    resp = risk_handler({"body": "{}"})
+    assert resp["statusCode"] == 200
+    body = _json.loads(resp["body"])
+    assert body["execution"] == "AWS_LAMBDA_HANDLER"
+    assert body["journey_id"] == "demo-in-winter-rail"
+    assert body["connection"]["status"] in {"UNCERTAIN", "LIKELY_FEASIBLE", "LIKELY_MISSED"}
+    assert "waitwise" in body and "recovery_feasible_count" in body

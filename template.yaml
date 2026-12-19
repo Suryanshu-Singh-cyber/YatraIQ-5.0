@@ -22,7 +22,7 @@ Globals:
   Function:
     Timeout: 30
     MemorySize: 512
-    Runtime: python3.12
+    Runtime: python3.13
     Environment:
       Variables:
         AWS_MODE: "true"
@@ -107,6 +107,20 @@ Resources:
           Properties:
             Path: /health
             Method: get
+
+  YatraIQRiskFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: !Sub yatraiq-risk-${Stage}
+      CodeUri: .
+      Handler: backend.handlers.aws_lambda.risk_handler
+      Description: Assesses winter connection risk and recovery feasibility with the canonical engine.
+      Events:
+        RiskApi:
+          Type: Api
+          Properties:
+            Path: /assess
+            Method: post
 
 Outputs:
   ApiUrl:

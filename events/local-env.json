@@ -1,0 +1,6 @@
+{
+  "Parameters": {
+    "AWS_MODE": "false",
+    "SNS_ALERT_TOPIC_ARN": ""
+  }
+}

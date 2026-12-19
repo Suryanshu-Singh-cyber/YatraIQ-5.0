@@ -81,6 +81,7 @@ class Settings:
     sns_alert_topic_arn: str = field(default_factory=lambda: os.getenv("SNS_ALERT_TOPIC_ARN", ""))
     max_upload_mb: int = field(default_factory=lambda: int(os.getenv("MAX_UPLOAD_MB", "5")))
     demo_mode: bool = field(default_factory=lambda: _bool_env("DEMO_MODE", True))
+    public_demo_mode: bool = field(default_factory=lambda: _bool_env("PUBLIC_DEMO_MODE", False))
 
 
 settings = Settings()

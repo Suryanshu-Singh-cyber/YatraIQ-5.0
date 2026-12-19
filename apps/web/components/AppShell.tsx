@@ -352,6 +352,20 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         </button>
       </nav>
 
+      <Link
+        href="/assistant?voice=1"
+        onClick={() => {
+          try {
+            sessionStorage.setItem("yatraiq_autostart_mic", "1");
+          } catch {}
+        }}
+        aria-label="Talk to YatraSaathi"
+        title="Talk to YatraSaathi"
+        className="fixed bottom-24 right-4 z-40 flex h-14 w-14 items-center justify-center rounded-full bg-gradient-to-br from-glacier to-electric text-navy shadow-2xl ring-4 ring-navy/30 transition hover:scale-105 active:scale-95 lg:bottom-6 lg:right-6"
+      >
+        <Mic className="h-6 w-6" />
+      </Link>
+
       <AnimatePresence>
         {toast && (
           <motion.div

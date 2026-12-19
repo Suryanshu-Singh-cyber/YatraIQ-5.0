@@ -188,6 +188,7 @@ export default function AssistantPage() {
   const [language, setLanguage] = useState("en");
   const [voiceState, setVoiceState] = useState<VoiceState>("idle");
   const [muted, setMuted] = useState(false);
+  const [femaleVoice, setFemaleVoice] = useState(false);
   const [input, setInput] = useState("");
   const [busy, setBusy] = useState(false);
   const [messages, setMessages] = useState<Msg[]>(() => [greeting("en")]);
@@ -202,6 +203,8 @@ export default function AssistantPage() {
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const busyRef = useRef(false);
   const sendRef = useRef<(text?: string) => void>(() => {});
+  const toggleMicRef = useRef<() => void>(() => {});
+  const autoMicStartedRef = useRef(false);
   const sessionIdRef = useRef<string>(uid());
 
   const sarvamReady = Boolean(aiStatus?.sarvam?.configured);
@@ -311,7 +314,7 @@ export default function AssistantPage() {
     if (sarvamReady && activeLang.sarvam && typeof Audio !== "undefined") {
       setVoiceState("speaking");
       try {
-        const res = await api.voiceTTS({ text: clean, language });
+        const res = await api.voiceTTS({ text: clean, language, speaker: femaleVoice ? "shreya" : undefined });
         const audio = new Audio(`data:${res.mime};base64,${res.audio_base64}`);
         audioRef.current = audio;
         audio.onended = () => {
@@ -361,9 +364,14 @@ export default function AssistantPage() {
     setVoiceState("processing");
     (async () => {
       try {
-        const res = await api.voiceSTT(wav, activeLang.sarvam ? activeLang.voice : "unknown");
+        const res = await api.voiceSTT(wav, "unknown");
         const transcript = (res.transcript || "").trim();
         if (transcript) {
+          const detected = (res.language_code || "").split("-")[0].toLowerCase();
+          if (detected && LANG_OPTIONS.some((l) => l.code === detected) && detected !== language) {
+            setLanguage(detected);
+            setToast(`Detected language: ${LANG_OPTIONS.find((l) => l.code === detected)?.label || detected}`, "info");
+          }
           setInput(transcript);
           sendRef.current(transcript);
         } else {
@@ -451,6 +459,21 @@ export default function AssistantPage() {
     }
     startBrowserListening();
   };
+
+  toggleMicRef.current = toggleMic;
+
+  useEffect(() => {
+    if (autoMicStartedRef.current || !aiStatus) return;
+    let shouldStart = false;
+    try {
+      shouldStart = sessionStorage.getItem("yatraiq_autostart_mic") === "1";
+      if (shouldStart) sessionStorage.removeItem("yatraiq_autostart_mic");
+    } catch {}
+    if (!shouldStart) return;
+    autoMicStartedRef.current = true;
+    const timer = setTimeout(() => toggleMicRef.current(), 350);
+    return () => clearTimeout(timer);
+  }, [aiStatus]);
 
   const stopGenerating = () => {
     try {
@@ -682,6 +705,18 @@ export default function AssistantPage() {
                   {muted ? <VolumeX className="h-4 w-4 text-coralrisk" /> : <Volume2 className="h-4 w-4" />}
                 </button>
               </div>
+
+              <label className="mt-3 flex w-full items-center justify-between gap-2 text-left text-[11px] font-semibold text-slate-500 dark:text-mist/80">
+                Voice gender
+                <select
+                  value={femaleVoice ? "female" : "male"}
+                  onChange={(e) => setFemaleVoice(e.target.value === "female")}
+                  className="rounded-lg border border-[var(--border)] bg-[var(--bg)] px-2 py-1.5 text-xs outline-none focus:border-glacier"
+                >
+                  <option value="male">Male (Shubh)</option>
+                  <option value="female">Female (Shreya)</option>
+                </select>
+              </label>
 
               <label className="mt-4 w-full text-left text-[11px] font-semibold text-slate-500 dark:text-mist/80">
                 Response &amp; voice language

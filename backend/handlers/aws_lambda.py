@@ -70,6 +70,42 @@ def monitor_handler(event: dict[str, Any], context: Any = None) -> dict[str, Any
         return _resp(500, {"correlation_id": cid, "error": str(exc)})
 
 
+def risk_handler(event: dict[str, Any], context: Any = None) -> dict[str, Any]:
+    """API Gateway handler: assess connection risk and recovery feasibility on the canonical engine."""
+    cid = (event or {}).get("correlation_id") or uuid.uuid4().hex[:10]
+    try:
+        body = event.get("body", event) if isinstance(event, dict) else {}
+        if isinstance(body, str):
+            body = json.loads(body) if body.strip() else {}
+        if body and "journey" in body:
+            journey = Journey.model_validate(body["journey"])
+            observations = [Observation.model_validate(o) for o in body.get("observations", [])]
+        else:
+            journey, observations = build_demo_a_india_winter_rail()
+        assessment = evaluate_journey(journey, observations)
+        log_structured_event("risk_assessed", cid, {
+            "journey_id": journey.id,
+            "connection_status": assessment["connection"]["status"],
+            "waitwise_action": assessment["waitwise"]["action"],
+        })
+        return _resp(200, {
+            "correlation_id": cid,
+            "journey_id": journey.id,
+            "engine": "canonical-v5",
+            "execution": "AWS_LAMBDA_HANDLER",
+            "connection": assessment["connection"],
+            "waitwise": assessment["waitwise"],
+            "signal_trust": assessment.get("signal_trust"),
+            "option_decay": assessment.get("option_decay"),
+            "recovery_feasible_count": assessment["recovery"]["feasible_count"],
+            "alerts_count": len(assessment.get("alerts", [])),
+            "latency_ms": assessment["latency_ms"],
+        })
+    except Exception as exc:
+        log_structured_event("risk_assessment_failed", cid, {"error": type(exc).__name__})
+        return _resp(500, {"correlation_id": cid, "error": str(exc)})
+
+
 def observation_handler(event: dict[str, Any], context: Any = None) -> dict[str, Any]:
     """Process an observation payload and recalculate decision state."""
     cid = (event or {}).get("correlation_id") or uuid.uuid4().hex[:10]

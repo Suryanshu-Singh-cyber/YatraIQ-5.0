@@ -53,16 +53,7 @@ export default function LabPage() {
           Baseline: bench.baseline_point_eta.invalid_recommendation_rate_pct,
           YatraIQ: bench.yatraiq_5.invalid_recommendation_rate_pct,
         },
-        {
-          metric: "Feasible Coverage %",
-          Baseline: 50,
-          YatraIQ: bench.yatraiq_5.feasible_coverage_pct,
-        },
-        {
-          metric: "Evidence Trace %",
-          Baseline: 0,
-          YatraIQ: bench.yatraiq_5.evidence_traceability_pct,
-        },
+
       ]
     : [];
 

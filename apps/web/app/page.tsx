@@ -66,6 +66,8 @@ export default function LandingPage() {
         budget: budget ? Number(budget) : undefined,
         mode,
         language: "en",
+        travel_date: date || undefined,
+        passengers: Math.max(1, Number(passengers) || 1),
       });
       setResult(res);
     } catch (e: any) {
@@ -234,6 +236,11 @@ export default function LandingPage() {
                     </span>
                   )}
                 </div>
+                {plan?.travel_date && (
+                  <div className="text-[11px] font-semibold text-muted">
+                    {plan.travel_date} · {plan.passengers || 1} traveller{plan.passengers > 1 ? "s" : ""} · totals shown per option
+                  </div>
+                )}
                 <div className="space-y-2">
                   {(plan?.options || []).map((opt: any) => (
                     <div
@@ -258,6 +265,11 @@ export default function LandingPage() {
                       <div className="text-right">
                         <div className="font-mono text-sm font-bold text-glacier">{opt.fare_label}</div>
                         <div className="text-[10px] text-muted">{opt.duration_label}</div>
+                        {opt.fare_total_estimate != null && (
+                          <div className="text-[10px] font-semibold text-mist">
+                            Total ≈ ₹{opt.fare_total_estimate.toLocaleString("en-IN")}
+                          </div>
+                        )}
                       </div>
                     </div>
                   ))}

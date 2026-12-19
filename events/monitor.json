@@ -1,0 +1,4 @@
+{
+  "source": "eventbridge-scheduler-local-test",
+  "correlation_id": "sam-local-demo"
+}
