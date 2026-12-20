@@ -1,228 +1,466 @@
-# YatraIQ 5.1
+# YatraIQ 5.1 🧭
 
-**Every journey. Every connection. One intelligent travel companion.**
+### Know when to wait. Know when to switch.
 
-YatraIQ 5.1 is a winter travel rescue and trip-planning platform. It answers one question when fog, snow, or delays hit:
+**AI-Powered Travel Intelligence, Uncertainty-Aware Decision Support and Journey Recovery Platform**
 
-> "What should I do now, how certain is that recommendation, and what will I lose if I wait?"
+Built for **Winter Hacks 2026**
 
-Built for **AWS Winter Hacks 2026**.
+![Python](https://img.shields.io/badge/Python-FastAPI-3776AB)
+![Next.js](https://img.shields.io/badge/Next.js-Frontend-black)
+![AWS](https://img.shields.io/badge/AWS-SAM%20%7C%20Lambda-orange)
+![Sarvam AI](https://img.shields.io/badge/Sarvam-AI%20Voice-purple)
+![Testing](https://img.shields.io/badge/Tests-61%20Passed-brightgreen)
+![Deployment](https://img.shields.io/badge/Prototype-Live-success)
 
-## What is working
+## 🚀 Try YatraIQ
 
-- **Winter rail recovery demo** — deterministic synthetic journey from Lucknow to Delhi via Kanpur with a tight connection at risk from winter fog.
-- **Uncertainty-aware connection assessment** — best/worst slack bounds, conflicting-source detection, transfer-time bounds, and a clear `UNCERTAIN` / `LIKELY_FEASIBLE` / `LIKELY_MISSED` state.
-- **OptionDecay and WaitWise** — shows how many recovery options remain if you wait, when the first cost jump happens, and when to wait or switch.
-- **AnnouncementLens OCR** — real Tesseract OCR on the server when available; on hosted runtimes without Tesseract, the app runs genuine in-browser OCR with `tesseract.js`, then extracts structured fields, requires passenger confirmation, and recalculates the journey (no preloaded answer).
-- **YatraSaathi assistant** — Sarvam AI chat, speech-to-text (`saaras:v4`), and text-to-speech (`bulbul:v3`) with Hindi, English, and Hinglish support. When Sarvam is absent and Ollama runs locally, the real **Strands Agents SDK** (`strands-agents` 1.x + `OllamaModel`) executes bounded read-only engine tools (max 4 calls, 75 s timeout). Deterministic grounded fallback always works.
-- **Regret Analysis** — compares Switch now / Wait 15 min / Wait 30 min / Continue original using engine outputs, with a waiting curve chart.
-- **Change Watch** — compares each evaluation with the previous stored assessment and reports what changed, why it matters, what to verify, and the estimated decision time; alerts are deduplicated with cooldown keys.
-- **Journey Circle** — read-only `/shared/[token]` page with status, arrival range, last update, passenger-approved update, expiry and revocation.
-- **Offline Journey Shield** — service worker caches the app shell; the last confirmed snapshot is shown as OFFLINE/CACHED with its saved time; live actions are disabled offline; reconnect retries sync.
-- **RescueKit** — constraint-aware passenger assistance with official links (RailMadad, IRCTC / helpline 139) and clear disclaimers.
-- **JourneyGraph ripple visualization** — draws real nodes and edges (legs, recovery option, commitments) returned by the engine.
-- **Guided judge demo** — `/demo` 12-step walkthrough with reproducible reset that only affects synthetic demo journeys.
-- **Voice controls** — microphone on the assistant page, global floating microphone button, automatic language detection from STT, and male/female Sarvam voice options.
-- **Trip comparison** — train, flight, bus, and car estimates with live Open-Meteo weather. Date and travellers now change the displayed result and total fare estimate.
-- **Recovery and DecisionTwin** — conditional recovery candidates, what-if simulation, stale-revision approval guard, and resilience stress test.
-- **AWS SAM integration** — Python 3.13 Lambda functions for health, risk assessment (`POST /assess`), observation processing, and scheduled monitoring. Local invocation, local API, DynamoDB Local round-trip, and FastAPI parity are verified; see `docs/evidence/sam-evidence.json`.
-- **Reproducible benchmark** — 14 synthetic scenarios compare a point-ETA baseline with YatraIQ 5.1 (`benchmark_results.json`); synthetic results, not real-world accuracy.
+| Resource | Link |
+|---|---|
+| Live Application | [Launch YatraIQ](https://yatra-iq-5-0-7i6p-dusky.vercel.app/) |
+| Interactive Guided Demo | [Experience YatraIQ](https://yatra-iq-5-0-7i6p-dusky.vercel.app/demo) |
+| Backend API | [Render Backend](https://yatraiq-5-0.onrender.com/) |
+| API Documentation | [Swagger API](https://yatraiq-5-0.onrender.com/docs) |
+| Demo Video | [YouTube Demo](PASTE_YOUTUBE_LINK_HERE) |
 
-## Architecture
+---
 
-```text
-Next.js 15 (apps/web) ──HTTPS──▶ FastAPI (backend/main.py) ──▶ Canonical Decision Engine
-                                              │                  backend/domain/engine.py
-                                              ├──▶ Sarvam AI (chat / STT / TTS)
-                                              ├──▶ Open-Meteo (live weather)
-                                              ├──▶ Tesseract OCR + field parser
-                                              └──▶ SQLite (local state)
+## 1. The Problem
 
-AWS SAM (template.yaml)
-  API Gateway ──▶ Lambda python3.13: /health, /assess, /observations
-  EventBridge Scheduler ──▶ Lambda monitor_handler ──▶ canonical engine
-  DynamoDB + SNS + CloudWatch Logs configured for cloud deployment
+Imagine travelling from Lucknow to New Delhi through Kanpur during winter.
+
+Dense fog delays your first train. Your next train is scheduled to depart shortly. Different information sources provide conflicting arrival estimates. The station announces a platform change.
+
+You are left with questions:
+
+- Will I make my next connection?
+- Should I wait or book an alternative?
+- How much more will it cost if I wait another hour?
+- When will my cheapest backup become unavailable?
+- Which information source should I trust?
+- What happens if the weather conditions worsen?
+
+Traditional travel applications primarily help passengers discover routes, check schedules and track transport status.
+
+However, displaying a delay is not the same as helping someone make a decision during a disruption.
+
+**YatraIQ addresses this decision-making gap.**
+
+Our goal is to help passengers make timely, informed and explainable travel decisions when information is incomplete, conflicting or changing.
+
+---
+
+## 2. Our Solution
+
+YatraIQ is an intelligent travel resilience platform that continuously evaluates a journey using available evidence, passenger constraints, connection feasibility, weather conditions and alternative travel options.
+
+Instead of simply reporting that a train is delayed, YatraIQ answers:
+
+> What should I do next, when should I do it, and why?
+
+The platform combines:
+
+- Uncertainty-aware decision intelligence
+- Knowledge of multimodal journey connections
+- Real-time weather integration
+- Optical Character Recognition
+- Evidence-based risk assessment
+- Interactive journey simulation
+- Multilingual conversational AI
+- Time-sensitive recovery recommendations
+- AWS-compatible serverless architecture
+
+YatraIQ focuses on preventing avoidable journey failures rather than only reporting disruptions after they occur.
+
+---
+
+## 3. What Makes YatraIQ Different?
+
+| Capability | Conventional Travel Tools | YatraIQ |
+|---|---|---|
+| Journey planning | Route and schedule discovery | Planning with disruption-aware decision support |
+| Arrival estimates | Often display a single ETA | Evaluates conflicting estimates using uncertainty bounds |
+| Connection risk | Passenger interprets timing | Estimates transfer feasibility and connection slack |
+| Backup options | Lists alternative routes | Evaluates conditional recovery options |
+| Waiting decisions | Usually left to passenger | Estimates how waiting affects remaining choices and costs |
+| Platform changes | Displays updated information when available | Recalculates connection feasibility after confirmation |
+| What-if analysis | Often limited | Interactive, isolated journey simulation |
+| AI assistance | General travel questions | Journey-aware, multilingual assistance |
+| Explainability | Varies by application | Decision reasons and evidence history |
+| Offline resilience | Varies by application | Cached journey context with freshness awareness |
+
+This comparison describes YatraIQ's design emphasis relative to typical travel tools. It is not a comprehensive benchmark of every commercial travel platform.
+
+---
+
+## 4. Flagship Innovations
+
+### 4.1 OptionDecay
+
+**Waiting is not always free.**
+
+OptionDecay evaluates how available recovery choices and their estimated cost change as the passenger delays a decision.
+
+In our demonstrated synthetic winter journey:
+
+- Initially available conditional alternatives: 3
+- Alternatives remaining after waiting 60 minutes: 1
+- Increase in the cheapest remaining estimated fare: ₹4,400
+
+This helps passengers understand the potential financial and operational consequences of waiting.
+
+### 4.2 Last Safe Switch
+
+Identifies the estimated remaining decision window before a preferred recovery option becomes infeasible.
+
+Rather than immediately recommending a switch whenever a delay occurs, YatraIQ evaluates whether there is still time to obtain better information.
+
+### 4.3 DecisionTwin
+
+An interactive digital representation of the current journey.
+
+Passengers can simulate:
+
+- Additional travel delays
+- Waiting time
+- Longer transfer duration
+- Platform changes
+- Disruption scenarios
+
+The engine recalculates risk and conditional recovery options without modifying the active journey.
+
+### 4.4 SignalTrust
+
+Transport information may be inconsistent, incomplete or outdated.
+
+SignalTrust evaluates information freshness, disagreement and evidence provenance to construct conservative arrival ranges.
+
+The engine avoids presenting uncertain predictions as guaranteed outcomes.
+
+### 4.5 AnnouncementLens
+
+Passengers can upload an image of a station announcement or transport information board.
+
+The OCR workflow:
+
+1. Extracts information from the uploaded image.
+2. Identifies relevant transport details.
+3. Presents extracted information for passenger confirmation.
+4. Updates the journey evidence.
+5. Recalculates the connection risk.
+
+The hosted application uses genuine browser-based Tesseract.js OCR.
+
+### 4.6 YatraSaathi
+
+A multilingual AI travel companion powered by Sarvam AI.
+
+Capabilities include:
+
+- English, Hindi and Hinglish assistance
+- Speech-to-text interaction
+- Natural speech generation
+- Journey-aware conversational responses
+- Female voice support
+- Grounded travel decision assistance
+
+The decision engine remains the authoritative source for journey assessments. The language model helps communicate the results rather than independently inventing journey decisions.
+
+---
+
+## 5. Complete Feature Ecosystem
+
+| Module | Purpose |
+|---|---|
+| Command Centre | Centralized journey status and decision intelligence |
+| SignalTrust | Conflicting and stale information handling |
+| TransferIQ | Passenger-specific transfer time estimation |
+| ConnectProb | Connection feasibility assessment |
+| Feasibility Guardian | Validates temporal and passenger constraints |
+| FogShield | Weather-related disruption assessment |
+| WaitWise | Wait, verify or switch guidance |
+| OptionDecay | Time-sensitive recovery choice evaluation |
+| Last Safe Switch | Remaining decision window estimation |
+| RecoveryIQ | Alternative journey ranking |
+| DecisionTwin | Interactive what-if simulation |
+| AnnouncementLens | Image-based announcement extraction |
+| Smart Capture | Review, confirmation and evidence updates |
+| Plan Ladder | Structured backup plans |
+| JourneyGraph | Downstream journey impact visualization |
+| Smart Data Request | Identifies information needed for better decisions |
+| Resilience Stress Test | Evaluates disruptive scenarios |
+| Regret Analysis | Compares decision trade-offs |
+| Change Watch | Tracks relevant journey changes |
+| AlertBrain | Alert management and deduplication |
+| Evidence Ledger | Traceable decision history |
+| Journey Circle | Read-only journey sharing |
+| RescueKit | Passenger recovery assistance |
+| Offline Shield | Cached journey access |
+| YatraSaathi | Multilingual conversational travel assistant |
+| Intelligence Lab | Benchmarking and integration diagnostics |
+
+---
+
+## 6. System Architecture
+
+```mermaid
+flowchart TB
+    A[Passenger / Traveller]
+
+    A --> B[Next.js Web Application]
+    B --> C[FastAPI Backend]
+    C --> D[Canonical Journey Decision Engine]
+
+    E[Passenger Observations] --> D
+    F[Open-Meteo Weather] --> D
+    G[AnnouncementLens OCR] --> D
+
+    D --> H[SignalTrust]
+    D --> I[TransferIQ and ConnectProb]
+    D --> J[OptionDecay and WaitWise]
+    D --> K[RecoveryIQ and DecisionTwin]
+
+    H --> L[Explainable Decision]
+    I --> L
+    J --> L
+    K --> L
+
+    L --> M[YatraSaathi - Sarvam AI]
+    L --> N[Alerts and Evidence Ledger]
+    L --> O[Recovery Plans]
+
+    C --> P[SQLite Storage]
+
+    Q[AWS SAM Local] --> R[AWS Lambda Handlers]
+    R --> D
+    R --> S[DynamoDB Local]
 ```
 
-All consumers use the same decision engine. There is no duplicate decision logic.
+The architecture separates:
 
-## Verified commands and results
+- Presentation and user interaction
+- Evidence collection
+- Deterministic decision intelligence
+- AI-powered communication
+- Persistence
+- Cloud-compatible execution
 
-Run from the project root.
+This separation allows the decision engine to operate consistently across the local API and AWS Lambda execution paths.
 
-```bash
-# Optional local agent SDK (needed on Render and for local Strands execution)
-pip install -r requirements.txt -r requirements-agent.txt
+---
 
-# Backend tests — 53 passed at time of writing
-python -m pytest -q tests/test_decision_engine.py
+## 7. Technology Stack
 
-# Playwright E2E — 8 passed (needs local backend 5050 and production frontend build on 3005)
-# E2E_BASE_URL=http://127.0.0.1:3005 python -m pytest tests/e2e -q
+| Layer | Technologies |
+|---|---|
+| Frontend | Next.js, React, Tailwind CSS, TypeScript |
+| Backend | Python, FastAPI, Pydantic |
+| Decision Intelligence | Deterministic algorithms, uncertainty intervals, constraint-based ranking |
+| Conversational AI | Sarvam AI |
+| Speech Recognition | Sarvam Saaras v4 |
+| Text-to-Speech | Sarvam Bulbul v3 |
+| Local Agent Framework | AWS Strands Agents |
+| Local Language Model | Ollama, Llama 3.2 3B |
+| Computer Vision / OCR | Tesseract, Tesseract.js |
+| Weather Intelligence | Open-Meteo |
+| Database | SQLite, DynamoDB adapter |
+| Serverless Development | AWS SAM, AWS Lambda, API Gateway |
+| Infrastructure Configuration | AWS CloudFormation / SAM |
+| Testing | Pytest, Playwright, TypeScript type checking |
+| Deployment | Vercel, Render |
+| Offline Functionality | Service Worker and local caching |
 
-# Frontend typecheck and production build
-cd apps/web
-npm run typecheck
-npm run build
+---
 
-# Full local AWS verification (validate, build, invoke, start-api, DynamoDB Local, comparison)
-python scripts/verify_aws_local.py --skip-build
+## 8. AWS Integration
+
+AWS is an integral part of YatraIQ's serverless development architecture.
+
+The project implements AWS-compatible handlers, infrastructure templates and local execution workflows to support future managed cloud deployment.
+
+### AWS Architecture
+
+```mermaid
+flowchart LR
+    A[Client Application] --> B[API Gateway]
+    B --> C[AWS Lambda]
+    C --> D[Journey Decision Engine]
+    D --> E[DynamoDB]
+
+    F[EventBridge Scheduler] -.-> G[Monitoring Lambda]
+    G -.-> H[SNS Notifications]
+    C -.-> I[CloudWatch]
+    G -.-> I
 ```
 
-### AWS SAM local verification
+Solid connections represent the locally validated execution path and persistence integration. Dotted connections represent configured or proposed managed cloud integrations that have not been deployed and verified.
 
-```bash
-sam validate --lint --template-file template.yaml
-sam build --template-file template.yaml
-sam local invoke YatraIQHealthFunction
-sam local invoke YatraIQRiskFunction --event events/risk.json --env-vars events/local-env.json
-sam local invoke YatraIQMonitorFunction --event events/monitor.json --env-vars events/local-env.json
-sam local start-api --env-vars events/local-env.json --port 3001
-# GET  http://127.0.0.1:3001/health  -> 200
-# POST http://127.0.0.1:3001/assess  -> 200, engine canonical-v5
-```
+### AWS Execution Evidence
 
-Real local invocation output is saved in `docs/evidence/sam-local.log` and structured proof in `docs/evidence/sam-evidence.json`.
+| AWS Technology | Implementation | Verification |
+|---|---|---|
+| AWS SAM | Infrastructure validation and build | Verified locally |
+| AWS Lambda | Health, risk assessment and monitor handlers | Verified locally |
+| API Gateway | Local HTTP API execution | Verified through SAM |
+| Amazon DynamoDB | Persistence adapter | DynamoDB Local read/write verified |
+| AWS Strands Agents | Agent tool execution | Verified locally with Ollama |
+| EventBridge Scheduler | Scheduled monitoring configuration | Configured only |
+| Amazon SNS | Alert publication integration | Configured only |
+| CloudWatch | Logging configuration | Cloud execution not verified |
 
-- These results are **local SAM execution**, not an AWS cloud deployment.
-- No AWS account credentials were available. No paid AWS resources were created.
-- `AWS_MODE=false` is used for local SAM runs. DynamoDB Local is exercised in a separate local Docker container; SNS stays `SKIPPED_LOCAL_MODE`.
-- Cloud deployment uses `sam deploy --guided` after AWS credentials and budget approval.
+### Verified Results
 
-### OCR verification
+- `sam validate` passed.
+- `sam build` passed.
+- `sam local invoke` returned successful responses.
+- `sam local start-api` served working endpoints.
+- DynamoDB Local persistence and read-back succeeded.
+- SAM and FastAPI produced matching journey assessment results.
+- Strands Agents executed a connection-risk assessment tool locally.
 
-Requirements: Tesseract binary and `TESSERACT_CMD` in `.env` or on `PATH`.
+### Deployment Transparency
 
-```bash
-python -m uvicorn backend.main:app --host 127.0.0.1 --port 5050
-curl -s http://127.0.0.1:5050/api/ocr/status
-curl -s -X POST -F "file=@fixtures/sample_train_announcement.png" \
-  -F "journey_id=demo-in-winter-rail" http://127.0.0.1:5050/api/ocr/extract
-```
+The publicly accessible prototype is hosted on Vercel and Render.
 
-Verified result: `ocr_used=true`; extracted train `12419`, station `CNB`, platform `PF 9`, delay `35` minutes, ETA `07:50`, date `2026-01-15`. The flight sample extracts `LH903`, `Gate B48`, delay `45` minutes.
+The AWS serverless architecture has been executed and tested locally using AWS SAM and Docker. A managed AWS cloud deployment was not completed because authorized AWS credentials were unavailable during development.
 
-### Voice verification
+We intentionally distinguish actual AWS execution evidence from configured cloud infrastructure.
 
-Sarvam STT, chat, and TTS were tested live with a configured key. Hosted verification on 2026-12-19 (`docs/evidence/live-sarvam.log`): chat used `SARVAM:sarvam-105b-conversations` with four grounded engine tools and a Hinglish reply using real slack bounds and the 07:22–07:38 arrival range; TTS used `SARVAM:bulbul:v3` with female speaker `shreya` and returned 274,758 bytes of audio in 4.39 s. Keys stay on the backend and are never sent to the browser.
+---
 
-### Production smoke and evidence files
+## 9. Explainable AI and Responsible Decision Intelligence
 
-- `docs/evidence/production-smoke.log` — live browser run: hosted OCR from an empty textarea in 8.8 s, filled fields, confirmation gate (rev 2→3), ripple graph, RescueKit, Sarvam evidence panel, share link.
-- `docs/evidence/strands-agent.log` — real Strands Agents SDK tool execution locally.
-- `docs/evidence/dynamodb-local.json` — DynamoDB Local persist + read-back.
-- `benchmark_results.json`, `test_results.json` — regenerated benchmark and test summary.
-- `docs/FINAL_WINNING_READINESS_REPORT.md` — complete readiness report with advisory scores and manual actions.
+Travel decisions have real consequences.
 
-## Setup
+YatraIQ follows several design principles:
 
-### Windows quick start
+- Do not present uncertain estimates as guaranteed predictions.
+- Preserve evidence sources and freshness.
+- Separate language generation from decision calculation.
+- Require passenger confirmation before applying extracted observations.
+- Evaluate alternatives against stated constraints.
+- Avoid treating simulated booking availability as confirmed inventory.
+- Maintain traceable decision history.
+- Distinguish live, cached, estimated and simulated information.
 
-```bat
-SETUP.bat
-START.bat
-```
+The platform provides decision support. It does not automatically purchase tickets, guarantee connections or replace official transport information.
 
-`START.bat` starts the backend, waits for `/api/health`, starts the frontend, waits for port 3005, and opens the browser.
+---
 
-For the prepared demo baseline, run `START_DEMO.bat` instead. It also resets demo journeys.
+## 10. Testing and Benchmark Results
 
-### Manual start
+The final development report records the following verification results:
 
-```bash
-# Terminal 1 — backend (http://127.0.0.1:5050)
-python -m uvicorn backend.main:app --host 127.0.0.1 --port 5050
+| Verification | Result |
+|---|---|
+| Backend automated tests | 53 passed |
+| Playwright end-to-end tests | 8 passed |
+| Combined test suite | 61 passed |
+| Frontend type checking | Passed |
+| Production build | Passed |
+| Hosted OCR extraction | Verified |
+| Hosted Sarvam AI chat and TTS | Verified |
+| AWS SAM local execution | Verified |
+| DynamoDB Local persistence | Verified |
+| Local Strands tool execution | Verified |
 
-# Terminal 2 — frontend (http://localhost:3005)
-cd apps/web
-npm run dev
-```
+### Synthetic Decision Benchmark
 
-### Environment variables
+YatraIQ was evaluated on 14 synthetic journey-disruption scenarios against a point-ETA decision baseline.
 
-Copy `.env.example` to `.env`. Important values:
+| Metric | Reported Result |
+|---|---:|
+| Baseline invalid recommendation rate | 71.4% |
+| YatraIQ invalid recommendation rate | 0% |
+| Explicitly uncertain scenarios | 35.7% |
+| Decision-window accuracy | 85.7% |
+| Average decision latency | 6.96 ms |
 
-- `SARVAM_API_KEY` — optional; without it the assistant uses the deterministic fallback.
-- `TESSERACT_CMD` — path to `tesseract.exe` for image OCR.
-- `PUBLIC_DEMO_MODE=true` — restrict mutations to `demo-*` journeys and rate-limit AI/voice calls.
-- `CORS_ORIGINS` — comma-separated allowed browser origins.
-- `DATABASE_PATH` — SQLite file path (`/tmp/yatraiq.db` on ephemeral free hosts).
+These results demonstrate the behaviour of the decision policy in controlled synthetic scenarios.
 
-## Public deployment
+They do not establish real-world railway prediction accuracy, production-scale latency or guaranteed passenger outcomes.
 
-The repository includes `render.yaml` for the FastAPI backend and `apps/web/vercel.json` for the Next.js frontend. The frontend calls same-origin `/api/*`; Next.js rewrites those calls to the server-side `BACKEND_URL`. The browser never calls `localhost` in production.
+The objective is not to eliminate uncertainty artificially, but to make uncertainty visible and actionable.
 
-Live backend: `https://yatraiq-5-0.onrender.com` (`GET /api/health` returns 200).
-Live frontend: `https://yatra-iq-5-0-7i6p-dusky.vercel.app` (home 200, `/api/health` 200).
+---
 
-Required deployment settings:
+## 11. Impact and Use Cases
 
-- Backend: `SARVAM_API_KEY` (server-side only), `PUBLIC_DEMO_MODE=true`, `DATABASE_PATH=/tmp/yatraiq.db`, `ENABLE_OLLAMA=false`, `ENABLE_BEDROCK=false`, `AWS_MODE=false`, `CORS_ORIGINS=<frontend URL>`.
-- Frontend: `BACKEND_URL=https://yatraiq-5-0.onrender.com`.
+### Everyday Passengers
 
-Vercel dashboard settings (browser deploy):
+Understand whether to wait, verify information or evaluate alternatives during a disrupted journey.
 
-- Root Directory: `apps/web`
-- Framework Preset: `Next.js`
-- Install Command: `npm install`
-- Build Command: `npm run build`
-- Output Directory: `.next` (default)
-- Environment variable: `BACKEND_URL=https://yatraiq-5-0.onrender.com` for Production
-- Do not set a Root Directory prefix in commands. `apps/web/vercel.json` has no path prefix.
+### Students and Working Professionals
 
-Free-host limitations:
+Assess time-sensitive travel decisions involving examinations, interviews, meetings or important commitments.
 
-- The database is temporary. Data can reset on restart or redeploy.
-- Free services sleep after inactivity, so the first request can be slow (cold start).
-- AI and voice endpoints are limited per IP in public demo mode.
-- The public app uses synthetic demo journeys and does not accept real personal journey data.
+### Families and Senior Citizens
 
-Deployment is not complete until actual public URLs are verified from a separate browser session.
+Access simplified recovery information and share read-only journey context with trusted contacts.
 
-## AWS integration details
+### Multilingual Travellers
 
-- `template.yaml` uses runtime `python3.13`, matching local Python and available Lambda container images.
-- `backend/handlers/aws_lambda.py` exposes `health_handler`, `risk_handler`, `monitor_handler`, and `observation_handler`.
-- `risk_handler` is connected to `POST /assess` and returns connection bounds, WaitWise, SignalTrust, OptionDecay, and feasible recovery count from the canonical engine.
-- Local mode truthfully shows `SKIPPED_LOCAL_MODE` for DynamoDB and SNS.
-- Cloud resources are defined but not deployed.
+Interact with travel intelligence through natural-language conversations and supported speech features.
 
-## Data transparency
+### Transport and Mobility Platforms
 
-- `LIVE` — real Open-Meteo weather response.
-- `SIMULATED` — synthetic demo transport schedules and injected observations.
-- `PASSENGER_OBSERVED` — user-confirmed OCR or manual capture.
-- `ESTIMATED` — fares, durations, and tourism budget splits.
+Explore an embeddable decision-support layer that complements existing tracking and booking systems.
 
-## Limitations
+---
 
-- Fares, schedules, and tourism costs are estimates or synthetic demo data, not live carrier inventory.
-- The app does not book, cancel, or pay for tickets.
-- CrowdSignal is deferred and not implemented; no crowd data is claimed.
-- Cloud AWS deployment (DynamoDB, SNS, EventBridge) is configured but not deployed; local SAM and local DynamoDB are verified.
-- Server-side Tesseract is English-trained in this environment; in-browser OCR requests English + Hindi traineddata but Hindi OCR quality is not guaranteed.
-- Hosted Render uses ephemeral `/tmp` SQLite storage; data can reset on redeploy.
-- Hosted Render has no Ollama model, so Strands is active only on local/Ollama runtimes; hosted assistant uses Sarvam AI when `SARVAM_API_KEY` is set, otherwise deterministic fallback.
-- Explicit passenger constraints come from the stored profile; a full profile-to-journey sync UI is limited.
-- Benchmark scenarios are synthetic and self-authored; they do not prove real-world accuracy.
+## 12. Scalability and Future Roadmap
 
-## Repository docs
+Future development priorities include:
 
-- [Architecture](docs/ARCHITECTURE.md)
-- [Features](docs/FEATURES.md)
-- [AWS status](docs/AWS_STATUS.md)
-- [Security](docs/SECURITY.md)
-- [Demo script](docs/DEMO_SCRIPT.md)
-- [Submission write-up](docs/SUBMISSION.md)
-- [2m45s video script](docs/DEMO_VIDEO_SCRIPT.md)
-- [Submission checklist](docs/SUBMISSION_CHECKLIST.md)
-- [Limitations](docs/LIMITATIONS.md)
-- [Implementation audit](docs/FINAL_IMPLEMENTATION_AUDIT.md)
+- Integration with authorized railway and aviation data providers
+- Real-time transport availability and schedule APIs
+- Managed AWS deployment
+- Cloud-based proactive monitoring
+- Persistent cloud storage
+- Crowdsourced disruption observations
+- Wider multilingual accessibility
+- Integration with transport operators
+- Real-world validation and larger benchmark datasets
+- Mobile application development
 
-## AI-tool disclosure
+The existing architecture provides a foundation for these extensions without requiring the core decision engine to be rewritten.
 
-This project was built with help from the following AI tools: **Devin, ChatGPT, Antigravity, and FreeBuff**. All generated code was reviewed, tested, and adapted by the team. AI outputs are not presented as real user data, real bookings, or verified cloud deployments.
+---
 
-## License
+## 13. Learning and Growth
 
-MIT License. See [LICENSE](LICENSE). Third-party attribution is included in the license file.
+Building YatraIQ provided practical experience across:
+
+- Designing uncertainty-aware decision algorithms
+- Developing modular Python services
+- Implementing AI agent tool execution
+- Integrating multilingual speech and conversational AI
+- Deploying a full-stack web application
+- Developing and testing AWS serverless infrastructure
+- Building OCR-driven evidence workflows
+- Implementing automated testing and end-to-end verification
+- Communicating AI limitations and responsible product design
+
+One of the most important lessons was that intelligence is not simply producing an answer. It is understanding when the available evidence is insufficient to make a confident decision.
+
+---
+
+## 14. Developer
+
+**Suryanshu Singh**
+
+Developed for Winter Hacks 2026.
+
+GitHub: [Suryanshu-Singh-cyber](https://github.com/Suryanshu-Singh-cyber)
+
+---
+
+## Our Vision
+
+A delayed train should not ruin an entire journey.
+
+YatraIQ aims to transform travel disruption management from reactive information tracking into proactive, accessible and explainable decision support.
+
+### Every journey. Every connection. One intelligent travel companion.
+
+**YatraIQ: Know when to wait. Know when to switch.**
